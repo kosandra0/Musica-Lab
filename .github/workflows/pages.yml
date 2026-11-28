@@ -1,0 +1,76 @@
+# Builds the Musica-Lab web edition and publishes it with GitHub Pages (the only hosting the project uses).
+# Static, client-side only: no backend, no analytics, no remote storage. User projects are never part of the build or the repository.
+# Runs on a push to `main` or by hand (Actions > "Web edition (GitHub Pages)" > Run workflow). Repository Settings > Pages must use
+# "GitHub Actions" as the source. The build uses relative URLs (vite base './'), so it works under https://<owner>.github.io/<repo>/.
+name: Web edition (GitHub Pages)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Repository safety checks (no private records, user projects or keys)
+        shell: bash
+        run: |
+          set -euo pipefail
+          bad=$(git ls-files | grep -Ei '(^|/)MASTER_DEVELOPMENT\.md$|\.mlab$|\.pem$|\.pfx$|(^|/)\.env(\.|$)' || true)
+          if [ -n "$bad" ]; then echo "::error::Files that must never be published are tracked:"; echo "$bad"; exit 1; fi
+          if git grep -nIE -- '-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----|ghp_[A-Za-z0-9]{36}|AKIA[0-9A-Z]{16}' -- . ':!*.lock' ':!package-lock.json'; then echo "::error::Possible secret found"; exit 1; fi
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Type check
+        run: npm run typecheck
+
+      - name: Fast tests (core, web, visualizer)
+        run: npx vitest run packages/core/tests apps/web/tests packages/visualizer/tests
+
+      - name: Build the web edition
+        run: npm run build
+
+      - name: Check the build (local assets only, nothing private)
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd apps/web/dist
+          test -f index.html && test -f service-worker.js && test -f manifest.webmanifest
+          if grep -q '__BUILD_ID__\|__PRECACHE__' service-worker.js; then echo "::error::service worker was not stamped"; exit 1; fi
+          if find . -iname 'MASTER_DEVELOPMENT.md' -o -iname '*.mlab' -o -iname '*.mid' | grep -q .; then echo "::error::private or user files in the build"; exit 1; fi
+          if grep -RIlE 'src="https?://|href="https?://[^"]*\.(js|css)"' --include='*.html' . ; then echo "::error::remote script or style in the HTML"; exit 1; fi
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: apps/web/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

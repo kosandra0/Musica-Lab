@@ -1,0 +1,76 @@
+/* Musica-Lab design tokens. Two independently designed themes (light is NOT an inversion of dark).
+   Runtime-adjustable values are set on :root by the Appearance settings:
+   --accent, --radius, --glass-a (0.3..0.95), --blur (px), --font, --font-scale. */
+:root {
+  --font: 'Segoe UI Variable Text', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --font-mono: 'Cascadia Code', 'Cascadia Mono', Consolas, 'Courier New', monospace;
+  --font-scale: 1;
+  --radius: 12px;
+  --radius-s: calc(var(--radius) * 0.6);
+  --radius-l: calc(var(--radius) * 1.4);
+  --accent: #8fa8d8;
+  --glass-a: 0.62;
+  --blur: 14px;
+
+  --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 24px; --sp-6: 32px;
+  --dur-fast: 120ms; --dur: 200ms; --dur-slow: 320ms;
+  --ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --sidebar-w: 224px; --sidebar-w-collapsed: 64px;
+  --topbar-h: 56px;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg-0: #0d0e11;
+  --bg-1: #121317;
+  --bg-2: #181a20;
+  --surface: rgba(30, 32, 40, var(--glass-a));
+  --surface-solid: #1b1d24;
+  --surface-raised: rgba(44, 47, 58, calc(var(--glass-a) + 0.1));
+  --surface-hover: rgba(255, 255, 255, 0.06);
+  --surface-press: rgba(255, 255, 255, 0.1);
+  --border: rgba(255, 255, 255, 0.09);
+  --border-strong: rgba(255, 255, 255, 0.18);
+  --highlight: rgba(255, 255, 255, 0.07);
+  --text: #eceef3;
+  --text-2: #a7adbb;
+  --text-3: #727888;
+  --accent-ink: #0d0e11;
+  --accent-soft: color-mix(in srgb, var(--accent) 20%, transparent);
+  --accent-line: color-mix(in srgb, var(--accent) 55%, transparent);
+  --danger: #e07b7b; --success: #7cc79a; --warn: #dcae6a;
+  --shadow: 0 10px 30px rgba(0, 0, 0, 0.35), 0 1px 0 var(--highlight) inset;
+  --shadow-s: 0 2px 8px rgba(0, 0, 0, 0.3);
+  --page-glow: radial-gradient(900px 500px at 12% -10%, color-mix(in srgb, var(--accent) 9%, transparent), transparent 60%),
+               radial-gradient(800px 500px at 100% 110%, color-mix(in srgb, var(--accent) 6%, transparent), transparent 60%);
+  /* piano roll */
+  --pr-bg: #15171c; --pr-row: #181a20; --pr-row-black: #121418; --pr-grid-beat: #262932; --pr-grid-bar: #3b3f4c; --pr-grid-sub: #1d2026;
+  --pr-note: var(--accent); --pr-note-sel: #f1d49a; --pr-key-w: #d9d6cc; --pr-key-b: #1a1b20; --pr-ruler: #1b1d24; --pr-playhead: #ef8f8f;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+  --bg-0: #e9e6de;
+  --bg-1: #f1eee7;
+  --bg-2: #f6f3ed;
+  --surface: rgba(255, 253, 249, var(--glass-a));
+  --surface-solid: #fbf9f4;
+  --surface-raised: rgba(255, 255, 255, calc(var(--glass-a) + 0.2));
+  --surface-hover: rgba(30, 28, 22, 0.05);
+  --surface-press: rgba(30, 28, 22, 0.09);
+  --border: rgba(40, 36, 28, 0.13);
+  --border-strong: rgba(40, 36, 28, 0.26);
+  --highlight: rgba(255, 255, 255, 0.8);
+  --text: #25262b;
+  --text-2: #565a66;
+  --text-3: #858896;
+  --accent-ink: #ffffff;
+  --accent-soft: color-mix(in srgb, var(--accent) 16%, transparent);
+  --accent-line: color-mix(in srgb, var(--accent) 60%, transparent);
+  --danger: #b3453f; --success: #2f7a4f; --warn: #94620e;
+  --shadow: 0 8px 24px rgba(60, 50, 30, 0.12), 0 1px 0 var(--highlight) inset;
+  --shadow-s: 0 1px 4px rgba(60, 50, 30, 0.14);
+  --page-glow: radial-gradient(900px 500px at 10% -10%, rgba(255, 255, 255, 0.7), transparent 60%);
+  --pr-bg: #f7f5ef; --pr-row: #f9f7f2; --pr-row-black: #ece8de; --pr-grid-beat: #dcd7ca; --pr-grid-bar: #b7b09f; --pr-grid-sub: #ece8de;
+  --pr-note: var(--accent); --pr-note-sel: #b8760f; --pr-key-w: #fbfaf6; --pr-key-b: #2a2b30; --pr-ruler: #efebe2; --pr-playhead: #c0392b;
+}

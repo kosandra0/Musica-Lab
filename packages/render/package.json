@@ -1,0 +1,1 @@
+{"name":"@musica-lab/render","version":"1.0.0","private":true,"type":"module","main":"src/index.ts","dependencies":{"@musica-lab/core":"*","@musica-lab/visualizer":"^0.1.0","@napi-rs/canvas":"^1.2.0"}}

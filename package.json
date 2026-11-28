@@ -1,0 +1,20 @@
+{
+  "name": "musica-lab",
+  "private": true,
+  "version": "1.0.0",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w @musica-lab/web",
+    "build": "npm run build -w @musica-lab/web",
+    "test": "vitest run",
+    "typecheck": "tsc -b packages/core apps/web"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "typescript": "^5.6.0",
+    "vitest": "^2.1.0"
+  }
+}

@@ -1,0 +1,26 @@
+[package]
+name = "musica-lab-desktop"
+version = "1.0.0"
+description = "Musica-Lab desktop (Windows)"
+edition = "2021"
+
+[lib]
+name = "musica_lab_desktop_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["protocol-asset", "image-png"] }
+sha2 = "0.10"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+rfd = "0.17"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

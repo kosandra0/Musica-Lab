@@ -1,0 +1,70 @@
+/* Five additional dark interface styles. Each overrides EVERY surface token of the dark theme (backgrounds, glass surfaces, borders, text,
+   shadows, page lighting and the piano-roll colours), so sidebar, top bar, buttons, cards, inputs, menus, tooltips, dialogs, notifications,
+   piano roll, instrument browser, sheet music, visualizer controls, video renderer and settings all follow. They apply only in Dark mode:
+   Light mode is untouched (and keeps its animation rules). Selected with data-style on :root; the default look is "classic" (tokens.css). */
+
+/* 1. OBSIDIAN: deep charcoal, graphite surfaces, muted silver borders, understated accent. */
+:root[data-theme='dark'][data-style='obsidian'] {
+  --bg-0: #08080a; --bg-1: #0d0d10; --bg-2: #131418;
+  --surface: rgba(24, 25, 29, var(--glass-a)); --surface-solid: #16171b; --surface-raised: rgba(36, 37, 43, calc(var(--glass-a) + 0.1));
+  --surface-hover: rgba(214, 218, 228, 0.06); --surface-press: rgba(214, 218, 228, 0.1);
+  --border: rgba(206, 211, 222, 0.1); --border-strong: rgba(206, 211, 222, 0.22); --highlight: rgba(236, 238, 244, 0.06);
+  --text: #e9eaee; --text-2: #a3a6ae; --text-3: #6c6f78; --accent-ink: #0a0a0c;
+  --danger: #dd7b7b; --success: #7fc29a; --warn: #d6ab68;
+  --shadow: 0 14px 34px rgba(0, 0, 0, 0.55), 0 1px 0 var(--highlight) inset; --shadow-s: 0 2px 10px rgba(0, 0, 0, 0.5);
+  --page-glow: radial-gradient(900px 520px at 14% -12%, rgba(206, 211, 222, 0.06), transparent 60%), radial-gradient(800px 500px at 100% 112%, rgba(206, 211, 222, 0.035), transparent 60%);
+  --pr-bg: #0f1013; --pr-row: #121317; --pr-row-black: #0b0b0e; --pr-grid-beat: #202127; --pr-grid-bar: #373943; --pr-grid-sub: #17181c;
+  --pr-note-sel: #e6cf9a; --pr-key-w: #d3d1ca; --pr-key-b: #15161a; --pr-ruler: #16171b; --pr-playhead: #e68c8c;
+}
+/* 2. MIDNIGHT SAPPHIRE: deep navy, refined blue accents, soft cool highlights. */
+:root[data-theme='dark'][data-style='sapphire'] {
+  --bg-0: #060a16; --bg-1: #0a1020; --bg-2: #0f172b;
+  --surface: rgba(16, 26, 50, var(--glass-a)); --surface-solid: #111a31; --surface-raised: rgba(26, 40, 72, calc(var(--glass-a) + 0.1));
+  --surface-hover: rgba(150, 185, 255, 0.07); --surface-press: rgba(150, 185, 255, 0.12);
+  --border: rgba(140, 175, 255, 0.14); --border-strong: rgba(140, 175, 255, 0.28); --highlight: rgba(170, 200, 255, 0.08);
+  --text: #e6edfb; --text-2: #9db0d4; --text-3: #6578a0; --accent-ink: #050d1d;
+  --danger: #ee8793; --success: #7fcba8; --warn: #e0b673;
+  --shadow: 0 14px 36px rgba(2, 6, 20, 0.6), 0 1px 0 var(--highlight) inset; --shadow-s: 0 2px 10px rgba(2, 6, 20, 0.5);
+  --page-glow: radial-gradient(1000px 560px at 10% -14%, rgba(90, 140, 255, 0.16), transparent 60%), radial-gradient(800px 520px at 100% 112%, rgba(60, 100, 220, 0.12), transparent 60%);
+  --pr-bg: #0a1123; --pr-row: #0d152a; --pr-row-black: #080e1d; --pr-grid-beat: #19254a; --pr-grid-bar: #2b3d70; --pr-grid-sub: #101a33;
+  --pr-note-sel: #ffd98f; --pr-key-w: #dde5f4; --pr-key-b: #0e172e; --pr-ruler: #0e172e; --pr-playhead: #ff93a0;
+}
+/* 3. DEEP FOREST: dark green-charcoal, restrained emerald accents, natural muted highlights. */
+:root[data-theme='dark'][data-style='forest'] {
+  --bg-0: #080e0b; --bg-1: #0c1410; --bg-2: #111b16;
+  --surface: rgba(20, 31, 25, var(--glass-a)); --surface-solid: #15201a; --surface-raised: rgba(30, 46, 37, calc(var(--glass-a) + 0.1));
+  --surface-hover: rgba(170, 225, 195, 0.06); --surface-press: rgba(170, 225, 195, 0.1);
+  --border: rgba(160, 220, 185, 0.12); --border-strong: rgba(160, 220, 185, 0.25); --highlight: rgba(190, 235, 210, 0.07);
+  --text: #e6efe9; --text-2: #9db5a6; --text-3: #688273; --accent-ink: #06110b;
+  --danger: #e08d82; --success: #7ccf9d; --warn: #d9b46c;
+  --shadow: 0 14px 34px rgba(0, 8, 4, 0.55), 0 1px 0 var(--highlight) inset; --shadow-s: 0 2px 9px rgba(0, 8, 4, 0.45);
+  --page-glow: radial-gradient(900px 520px at 12% -12%, rgba(70, 175, 120, 0.12), transparent 60%), radial-gradient(800px 500px at 100% 112%, rgba(160, 190, 110, 0.06), transparent 60%);
+  --pr-bg: #0d1511; --pr-row: #101a15; --pr-row-black: #0a110e; --pr-grid-beat: #1d2b23; --pr-grid-bar: #33493c; --pr-grid-sub: #131e18;
+  --pr-note-sel: #e8d395; --pr-key-w: #dad9cb; --pr-key-b: #111a15; --pr-ruler: #131e18; --pr-playhead: #e9918a;
+}
+/* 4. BURGUNDY VELVET: deep burgundy and dark plum, muted rose, warm elegant highlights. */
+:root[data-theme='dark'][data-style='burgundy'] {
+  --bg-0: #10080c; --bg-1: #170c12; --bg-2: #1e1118;
+  --surface: rgba(40, 20, 30, var(--glass-a)); --surface-solid: #27141d; --surface-raised: rgba(58, 31, 44, calc(var(--glass-a) + 0.1));
+  --surface-hover: rgba(245, 180, 200, 0.07); --surface-press: rgba(245, 180, 200, 0.12);
+  --border: rgba(240, 170, 190, 0.14); --border-strong: rgba(240, 170, 190, 0.28); --highlight: rgba(255, 205, 220, 0.08);
+  --text: #f3e8ec; --text-2: #bfa1ac; --text-3: #8a6b77; --accent-ink: #1a0b11;
+  --danger: #f08a8f; --success: #86c9a0; --warn: #e3b36d;
+  --shadow: 0 14px 36px rgba(14, 2, 8, 0.6), 0 1px 0 var(--highlight) inset; --shadow-s: 0 2px 10px rgba(14, 2, 8, 0.5);
+  --page-glow: radial-gradient(1000px 560px at 10% -14%, rgba(190, 70, 110, 0.15), transparent 60%), radial-gradient(800px 520px at 100% 112%, rgba(110, 50, 130, 0.13), transparent 60%);
+  --pr-bg: #180d13; --pr-row: #1b0f16; --pr-row-black: #12080d; --pr-grid-beat: #2e1923; --pr-grid-bar: #4d2b3b; --pr-grid-sub: #1f1219;
+  --pr-note-sel: #f0d08f; --pr-key-w: #e3d9d2; --pr-key-b: #1d0f15; --pr-ruler: #1f1219; --pr-playhead: #ffa08f;
+}
+/* 5. GRAPHITE PRO: sophisticated monochrome charcoal, silver controls, minimal accent, flat (no coloured glow). */
+:root[data-theme='dark'][data-style='graphite'] {
+  --bg-0: #121315; --bg-1: #17181b; --bg-2: #1d1e21;
+  --surface: rgba(34, 35, 38, var(--glass-a)); --surface-solid: #1f2023; --surface-raised: rgba(46, 47, 51, calc(var(--glass-a) + 0.12));
+  --surface-hover: rgba(255, 255, 255, 0.055); --surface-press: rgba(255, 255, 255, 0.095);
+  --border: rgba(255, 255, 255, 0.11); --border-strong: rgba(255, 255, 255, 0.24); --highlight: rgba(255, 255, 255, 0.05);
+  --text: #e8e9eb; --text-2: #a4a6ab; --text-3: #70727a; --accent-ink: #111214;
+  --danger: #d98080; --success: #84be9a; --warn: #cfad74;
+  --shadow: 0 6px 18px rgba(0, 0, 0, 0.4), 0 1px 0 var(--highlight) inset; --shadow-s: 0 1px 5px rgba(0, 0, 0, 0.4);
+  --page-glow: none;
+  --pr-bg: #161719; --pr-row: #1a1b1e; --pr-row-black: #121315; --pr-grid-beat: #2a2b2f; --pr-grid-bar: #42444a; --pr-grid-sub: #202125;
+  --pr-note-sel: #f4f4f4; --pr-key-w: #d8d8d6; --pr-key-b: #1b1c1f; --pr-ruler: #1d1e21; --pr-playhead: #ee8f8f;
+}

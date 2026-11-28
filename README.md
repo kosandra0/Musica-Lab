@@ -1,1 +1,88 @@
-# Music-Lab
+# Musica-Lab
+
+<p align="center">
+  <img src="apps/web/public/icons/icon-512.png" width="160" alt="Musica-Lab logo">
+</p>
+
+<p align="center">
+  <a href="https://kosandra0.github.io/Music-Lab/"><b>Open the web edition</b></a>
+  &nbsp;·&nbsp;
+  <a href="https://github.com/kosandra0/Music-Lab/releases/latest"><b>Download the Windows app</b></a>
+  &nbsp;·&nbsp;
+  <a href="https://github.com/kosandra0/Music-Lab/releases">All releases</a>
+</p>
+
+Musica-Lab is a piano MIDI editor, recorder and visualizer. Record or import a performance, edit it, add sound and effects, and render it as a falling-notes video in 2D or 3D. It runs as a web page and as a Windows desktop app. Everything stays on your computer: there are no accounts, no cloud storage, no telemetry and no uploads.
+
+## Features
+
+- **Recording and import:** record from a MIDI keyboard with accurate timing, metronome and takes, or import `.mid` files.
+- **Studio editor:** piano-roll editing, quantize, transpose, velocity editing and **Even velocity** (brings all notes to one level, with undo), plus instant playback changes while the song plays.
+- **Sound:** sampled and SoundFont instruments (import your own `.sf2`/`.sf3`), equaliser, reverb, other effects, pitch shift and volume.
+- **Sheet music:** sharper PDF score with voices and tuplets.
+- **Visualizer:** 2D Classic and 3D Perspective falling-notes views with separate 2D and 3D theme sets (20 of the themes are new calm, minimal ones), sustain styles and hands display.
+- **Video export:** MP4 video (H.264 via FFmpeg), with a large preview that shows the finished picture, including your name, song name and logo, before you render.
+- **My Files:** one list of your saved projects (`.mlab`), MIDI files and rendered 2D and 3D videos, filterable by today, yesterday, this week, this month or a custom date range.
+- **Safe closing:** a warning in the app's own style if a video is rendering, a recording is running, or Studio or Visualizer changes are unsaved. Recovery backups restore your notes and your Studio, Sound and Visualizer settings.
+- **Update log:** the app's sidebar button **Update log** lists every build with its version and date.
+
+## Download and install (Windows)
+
+1. Go to the [latest release](https://github.com/kosandra0/Music-Lab/releases/latest) (marked **Latest**).
+2. Download one of these:
+   - `Musica-Lab_1.0.0_x64-setup.exe`: the installer. It adds a Start menu entry and associates `.mlab` project files with Musica-Lab.
+   - `musica-lab-desktop.exe`: the app itself, without an installer.
+3. Run the file. Windows may show a SmartScreen warning for an app that is not yet widely downloaded; check the file against the SHA-256 checksum listed in the release notes before you run it.
+
+Requires 64-bit Windows 10 or 11 and Microsoft Edge WebView2 (installed on most Windows 10/11 PCs).
+
+## Web edition
+
+The web edition runs in any modern browser at **https://kosandra0.github.io/Music-Lab/**. It is built from this repository by GitHub Pages and uses only local files. Your projects are stored in the browser on your device, so use **Save Project** to keep a copy as a `.mlab` file.
+
+## Build from source
+
+Requirements: Node.js 24 or newer, npm, and (for the desktop app) Rust and the Tauri 2 prerequisites for Windows.
+
+```bash
+npm ci                 # install all workspace packages
+npm run dev            # web edition at http://localhost:5173
+npm run typecheck      # TypeScript check (core and web)
+npm run build          # web edition into apps/web/dist
+npx vitest run packages/core/tests apps/web/tests packages/visualizer/tests   # fast test groups used by CI
+```
+
+Desktop app (run inside `apps/desktop`):
+
+```bash
+CARGO_BUILD_JOBS=1 npx tauri build   # installer and exe under apps/desktop/src-tauri/target/release
+```
+
+The render tests (`packages/render`) are slow (several minutes) and run separately.
+
+## Project layout
+
+| Path | What it is |
+| --- | --- |
+| `apps/web` | The React web app (Studio, Visualizer, Sound, My Files, Update log) |
+| `apps/desktop` | The Tauri 2 Windows app (Rust shell around the web app) |
+| `packages/core` | MIDI parsing and writing, notes, timing, project format, velocity tools |
+| `packages/instruments` | Sampled and SoundFont instruments and the streamed synthesizer |
+| `packages/visualizer` | 2D and 3D falling-notes renderers and themes |
+| `packages/render` | Offline video rendering and FFmpeg output |
+| `apps/web/public/soundfonts` | Bundled SoundFonts (licences in each folder) |
+| `tools` | Helper scripts for export validation, instrument catalog and notation |
+
+## Known issues (version 1.0.0)
+
+- Rendering is slow on low-powered PCs: a 2 minute 48 second video took about 28 minutes to render on a 2-core test PC.
+- In 2D videos, the sustain badge can overlap a performer name placed in the top-right corner.
+- The installer has been built but not yet tested on a clean Windows installation.
+
+## Privacy
+
+Musica-Lab does not send your music, projects or videos anywhere. The web edition and the desktop app work offline after they load. Project files, MIDI files and videos are saved only where you choose on your computer.
+
+## Licence
+
+No licence file has been added to this repository yet. Bundled third-party material (SoundFonts and other components) keeps its own licence; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and the licence files in `apps/web/public/soundfonts`.

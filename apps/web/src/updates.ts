@@ -1,0 +1,51 @@
+/**
+ * The update log shown in the app, newest first. Add an entry here with every build. Version numbers started with 1.0.0; the builds made
+ * before it had no version number of their own.
+ */
+export interface Release { date: string; version: string; title: string; changes: string[] }
+export const RELEASES: Release[] = [
+  { date: '2026-11-28', version: '1.0.0', title: 'Song name, video preview and new themes', changes: [
+    'Write the name of the song in your video, with its own font, size, colour, opacity and position.',
+    'A large video preview shows the finished picture with theme, logo, name and song; it can play with sound and go full screen.',
+    'Twenty new calm themes for the 2D and 3D visualizer.',
+    'This update log.',
+    'Even velocity (Studio toolbar and right-click menu): analyses how hard notes were played and brings them to one level, with undo.',
+    'Right-click no longer shows the browser menu, and the editing menu opens where you click.',
+  ] },
+  { date: '2026-11-28', version: '1.0.0', title: 'Safer closing and My Files', changes: [
+    'A warning before closing while a video renders, a recording runs, or there are unsaved Studio or Visualizer changes.',
+    'The recovery backup brings back Studio, Sound and Visualizer settings as well as your notes.',
+    'My Files lists projects, MIDI files and videos, filtered by date (including a custom range), type and name.',
+    'Pitch changes are heard almost at once; transposing a note while it sounds now moves it to the new pitch.',
+  ] },
+  { date: '2026-11-28', version: '1.0.0', title: 'Instant playback', changes: [
+    'Sound is generated while it plays: note edits, quantize, transpose, tuning, instruments, effects and speed apply without waiting.',
+    'Speed can be saved into the recording.',
+    'The close warning uses the app\'s own look, and .mlab files show the Musica-Lab icon.',
+  ] },
+  { date: '2026-11-28', version: '1.0.0', title: 'Sound, save locations and guide', changes: [
+    'Sound and Guide menus, a volume control, remembered instrument views and animated previews.',
+    'Choose where projects, MIDI files and videos are saved.',
+    'Video name fonts, sustain length, and a sidebar logo that follows the chosen app icon.',
+  ] },
+  { date: '2026-11-28', version: '1.0.0', title: 'Version 1.0.0', changes: [
+    'Playback bar and speed control in the Studio, more interface themes and accent colours, modern scroll bars.',
+    'Rounded window, more sustain styles, selectable app icons and a project file icon.',
+    'Fixed: a held sustain pedal is kept when recording starts; every falling note shows its name; option to name all keys.',
+  ] },
+  { date: '2026-11-28', version: 'Pre-release', title: 'Sound effects, sheet music and pianos', changes: [
+    'Equaliser, reverb, other effects and pitch shift, applied to playback and videos.',
+    'Sharper PDF sheet music with a proper music font, voices and tuplets.',
+    'Score with keyboard view, extra sampled pianos and output device choice.',
+  ] },
+  { date: '2026-11-27', version: 'Pre-release', title: 'Playback of large videos', changes: ['Fixed freezing when playing 1440p, 90 frames per second videos.'] },
+  { date: '2026-11-25', version: 'Pre-release', title: 'Instruments, recording and projects', changes: [
+    'Sampled instrument library, live monitoring while you play, and import of your own SoundFonts.',
+    'Recording fixes: choose your MIDI input, accurate timing, and no doubled notes from forwarding ports.',
+    'Project files, autosave, takes and a metronome; long video exports made more reliable; 3D hands and new themes.',
+  ] },
+  { date: '2026-11-24', version: 'Pre-release', title: 'First builds', changes: [
+    'MIDI import, editing and playback, sheet music, and the first desktop app.',
+    '2D Classic and 3D Perspective visualizers with MP4 video export, and faster frame transfer.',
+  ] },
+];
