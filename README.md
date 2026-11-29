@@ -21,20 +21,21 @@ Musica-Lab is a piano MIDI editor, recorder and visualizer. Record or import a p
 - **Sound:** sampled and SoundFont instruments (import your own `.sf2`/`.sf3`), equaliser, reverb, other effects, pitch shift and volume.
 - **Sheet music:** sharper PDF score with voices and tuplets.
 - **Visualizer:** 2D Classic and 3D Perspective falling-notes views with separate 2D and 3D theme sets (20 of the themes are new calm, minimal ones), sustain styles and hands display.
-- **Video export:** MP4 video (H.264 via FFmpeg), with a large preview that shows the finished picture, including your name, song name and logo, before you render.
+- **Video export:** MP4 video (H.264 via FFmpeg), with a large preview that shows the finished picture, including your name, song name and logo, before you render. The logo can be a picture (PNG, JPEG, WebP) or a **looping video** (MP4, WebM, MOV, MKV, AVI, GIF and more, under 10 MB).
 - **My Files:** one list of your saved projects (`.mlab`), MIDI files and rendered 2D and 3D videos, filterable by today, yesterday, this week, this month or a custom date range.
 - **Safe closing:** a warning in the app's own style if a video is rendering, a recording is running, or Studio or Visualizer changes are unsaved. Recovery backups restore your notes and your Studio, Sound and Visualizer settings.
+- **Roomy workspace:** collapse the sidebar and hide or show the Studio inspector, with smooth sliding panels. **Show Folder** buttons open your save folders in File Explorer.
 - **Update log:** the app's sidebar button **Update log** lists every build with its version and date.
 
 ## Download and install (Windows)
 
 1. Go to the [latest release](https://github.com/kosandra0/Music-Lab/releases/latest) (marked **Latest**).
 2. Download one of these:
-   - `Musica-Lab_1.0.0_x64-setup.exe`: the installer. It adds a Start menu entry and associates `.mlab` project files with Musica-Lab.
+   - `Musica-Lab_1.1.0_x64-setup.exe`: the installer. It adds a Start menu entry and associates `.mlab` project files with Musica-Lab.
    - `musica-lab-desktop.exe`: the app itself, without an installer.
 3. Run the file. Windows may show a SmartScreen warning for an app that is not yet widely downloaded; check the file against the SHA-256 checksum listed in the release notes before you run it.
 
-Requires 64-bit Windows 10 or 11 and Microsoft Edge WebView2 (installed on most Windows 10/11 PCs).
+Requires 64-bit Windows 10 or 11 and Microsoft Edge WebView2 (installed on most Windows 10/11 PCs). Video export needs [FFmpeg](https://ffmpeg.org/download.html) installed and on your PATH; it is not bundled.
 
 ## Web edition
 
@@ -73,11 +74,13 @@ The render tests (`packages/render`) are slow (several minutes) and run separate
 | `apps/web/public/soundfonts` | Bundled SoundFonts (licences in each folder) |
 | `tools` | Helper scripts for export validation, instrument catalog and notation |
 
-## Known issues (version 1.0.0)
+## Known issues (version 1.1.0)
 
 - Rendering is slow on low-powered PCs: a 2 minute 48 second video took about 28 minutes to render on a 2-core test PC.
 - In 2D videos, the sustain badge can overlap a performer name placed in the top-right corner.
-- The installer has been built but not yet tested on a clean Windows installation.
+- The installer has not been tested on a clean Windows installation.
+- A video logo has a transparent background only if the video format stores transparency (for example WebM with alpha, or GIF); an MP4 is drawn as a rectangle.
+- In the web edition a video logo must be a format the browser can play (MP4 H.264 or WebM). The desktop app converts other formats with FFmpeg.
 
 ## Privacy
 

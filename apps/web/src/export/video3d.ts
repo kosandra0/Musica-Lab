@@ -1,4 +1,4 @@
-import { buildOverlay } from '../state/branding';
+import { buildOverlay, type Overlay } from '../state/branding';
 import type { MidiEvent, MusicalTimeline, NoteEvent } from '@musica-lab/core';
 import { sendExportAudio } from './audioSend';
 import {
@@ -64,6 +64,7 @@ export async function startExport3D(req: Export3DRequest): Promise<void> {
   let view: VisualizerView | null = null;
   let begun = false;
   let sender: FrameSender | null = null;
+  let ov: Overlay | null = null;
   try {
     // 1. check the GPU before anything is written, so failures are clear and cost nothing
     const canvas = document.createElement('canvas');
@@ -80,7 +81,7 @@ export async function startExport3D(req: Export3DRequest): Promise<void> {
     catch { throw new Error(`Not enough memory for a ${(frameBytes / 1048576).toFixed(1)} MB frame buffer (two are needed). ${gpuHint}`); }
     let lost = false;
     view.onContextLost = () => { lost = true; };
-    const ov = await buildOverlay(snap.branding, snap.logo, req.width, req.height); // rendered once; only its rectangle is blended into each frame
+    ov = await buildOverlay(snap.branding, snap.logo, req.width, req.height); // only its rectangles are blended into each frame
 
     // 2. native job + audio
     const begun0 = (await invoke('render_begin', { args: { width: req.width, height: req.height, fps: req.fps, crf: req.crf, sampleRate: req.sampleRate, name: req.name, flip: true, preset: req.preset } })) as BeginResult;
@@ -103,7 +104,7 @@ export async function startExport3D(req: Export3DRequest): Promise<void> {
       const t1 = performance.now();
       const buf = bufs[f % 2]!;
       view.readPixelsInto(buf); // bottom-up RGBA; ffmpeg flips it
-      if (ov) compositeOverlay(buf, req.width, req.height, ov.pixels, ov.rect, true);
+      if (ov) { await ov.at(f / req.fps, true); for (const l of ov.layers) compositeOverlay(buf, req.width, req.height, l.pixels, l.rect, true); }
       const t2 = performance.now();
       await sender.send(buf); // waits for the previous frame, then sends this one while the next is drawn
       tDraw += t1 - t0; tRead += t2 - t1; tSend += performance.now() - t2;
@@ -121,6 +122,7 @@ export async function startExport3D(req: Export3DRequest): Promise<void> {
     if (jobShared.isCancelled() || (e instanceof Error && e.message === 'Cancelled')) jobShared.set({ stage: 'cancelled', message: 'Render cancelled. Nothing was saved.' });
     else jobShared.set({ stage: 'error', message: e instanceof Error ? e.message : String(e) });
   } finally {
+    ov?.dispose();
     view?.dispose(); // frees geometries, materials, textures, shadow maps and the WebGL context
   }
 }

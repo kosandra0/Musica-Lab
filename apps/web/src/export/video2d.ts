@@ -1,4 +1,4 @@
-import { buildOverlay } from '../state/branding';
+import { buildOverlay, drawOverlay, type Overlay } from '../state/branding';
 import { useSyncExternalStore } from 'react';
 import type { MidiEvent, MusicalTimeline, NoteEvent } from '@musica-lab/core';
 import { sendExportAudio } from './audioSend';
@@ -68,6 +68,7 @@ export async function startExport2D(req: ExportRequest): Promise<void> {
   const { plan, scene, audioEndTick } = planExport2D({ notes: snap.notes, timeline: snap.timeline, cc64: snap.cc64, fps: req.fps, sampleRate: req.sampleRate, tailSec: req.tailSec, audioPedal: 'respect', shared: snap.shared });
   state = { ...IDLE, stage: 'preparing', total: plan.frameCount, startedAt: performance.now(), label: req.name, looks: `${snap.theme.name} · ${req.width}×${req.height} · ${req.fps} FPS`, durationSec: plan.durationSec, samples: plan.sampleCount };
   listeners.forEach(l => l());
+  let ov: Overlay | null = null;
   try {
     const begun = (await invoke('render_begin', { args: { width: req.width, height: req.height, fps: req.fps, crf: req.crf, sampleRate: req.sampleRate, name: req.name, preset: req.preset } })) as BeginResult;
     const sender = new FrameSender(invoke, begun);
@@ -86,14 +87,14 @@ export async function startExport2D(req: ExportRequest): Promise<void> {
     r.setTheme(snap.theme);
     r.resize(req.width, req.height, 1); // export is always one device pixel per pixel
     r.setScene(scene);
-    const ov = await buildOverlay(snap.branding, snap.logo, req.width, req.height); // rendered once, composited into every frame
+    ov = await buildOverlay(snap.branding, snap.logo, req.width, req.height); // text rendered once; a video logo advances with the frames
     set({ stage: 'frames' });
     let tDraw = 0, tRead = 0, tSend = 0;
     for (let f = 0; f < plan.frameCount; f++) {
       if (cancelRequested) { r.dispose(); await sender.settle(); await invoke('render_cancel'); set({ stage: 'cancelled', message: 'Render cancelled. Nothing was saved.' }); return; }
       const t0 = performance.now();
       r.renderFrame(f, req.fps); // t = f / fps
-      if (ov) { const q = ov.rect; ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.drawImage(ov.canvas, q.x, q.y, q.w, q.h, q.x, q.y, q.w, q.h); ctx.restore(); }
+      if (ov) { await ov.at(f / req.fps, false); ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; drawOverlay(ctx, ov); ctx.restore(); }
       const t1 = performance.now();
       const img = ctx.getImageData(0, 0, req.width, req.height);
       const t2 = performance.now();
@@ -112,6 +113,8 @@ export async function startExport2D(req: ExportRequest): Promise<void> {
     try { await invoke('render_cancel'); } catch { /* nothing to clean up */ }
     if (cancelRequested || (e instanceof Error && e.message === 'Cancelled')) set({ stage: 'cancelled', message: 'Render cancelled. Nothing was saved.' });
     else set({ stage: 'error', message: e instanceof Error ? e.message : String(e) });
+  } finally {
+    ov?.dispose();
   }
 }
 

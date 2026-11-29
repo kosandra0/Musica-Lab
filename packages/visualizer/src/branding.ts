@@ -122,11 +122,11 @@ export function layoutBranding(b: BrandingSettings, W: number, H: number, logo: 
 }
 const FONT = (px: number, font: string) => `700 ${px}px ${(BRAND_FONTS[font] ?? BRAND_FONTS.segoe!).stack}`;
 /** Draws the branding onto a 2D context covering a W x H frame. Returns the layout (for compositing). */
-export function drawBranding(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, W: number, H: number, b: BrandingSettings, logo: (CanvasImageSource & { width: number; height: number }) | null): BrandLayout {
+export function drawBranding(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, W: number, H: number, b: BrandingSettings, logo: (CanvasImageSource & { width: number; height: number }) | null, opts: { skipLogo?: boolean } = {}): BrandLayout {
   const lay = layoutBranding(b, W, H, logo ? { w: logo.width, h: logo.height } : null, (px, which) => { ctx.font = FONT(px, which === 'song' ? b.songFont : b.nameFont); return ctx.measureText((which === 'song' ? b.songTitle : b.name).trim()).width; });
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  if (lay.logo && logo) { ctx.globalAlpha = b.logoOpacity; ctx.drawImage(logo, lay.logo.x, lay.logo.y, lay.logo.w, lay.logo.h); }
+  if (lay.logo && logo && !opts.skipLogo) { ctx.globalAlpha = b.logoOpacity; ctx.drawImage(logo, lay.logo.x, lay.logo.y, lay.logo.w, lay.logo.h); }
   const text = (n: BrandText, words: string, font: string, color: string, opacity: number) => {
     ctx.globalAlpha = opacity; ctx.font = FONT(n.fontPx, font); ctx.textBaseline = 'middle'; ctx.textAlign = n.align;
     const x = n.align === 'left' ? n.x : n.align === 'center' ? n.x + n.w / 2 : n.x + n.w, y = n.y + n.h / 2;

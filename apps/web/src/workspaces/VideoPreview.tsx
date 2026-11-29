@@ -5,7 +5,7 @@ import { Button, Switch } from '../ui/kit';
 import { useStudio } from '../state/studio';
 import { useSettings } from '../state/settings';
 import { sharedViz } from '../state/vizShared';
-import { buildOverlay, updateBranding, useBranding } from '../state/branding';
+import { buildOverlay, drawOverlay, updateBranding, useBranding, type Overlay } from '../state/branding';
 import { snapshot2d, snapshot3d } from '../export/snapshot';
 
 export interface PreviewProps { width: number; height: number; engine: '2d' | '3d'; fps: number; tail: number; quality3d: Quality; shadows: ShadowQuality }
@@ -54,13 +54,25 @@ function Screen({ width, height, engine, fps, tail, quality3d, shadows, time }: 
   }, [engine, width, height, fps, tail, quality3d, shadows, st.viz, st.viz2d, st.customThemes2d, shared, revision, s]);
 
   useEffect(() => {
-    let alive = true;
-    void buildOverlay(brand, logo, width, height).then(ov => {
-      const c = overlay.current, ctx = c?.getContext('2d'); if (!alive || !c || !ctx) return;
+    let alive = true, raf = 0, drawn = NaN, busy = false, ov: Overlay | null = null;
+    const paint = () => {
+      const c = overlay.current, ctx = c?.getContext('2d'); if (!c || !ctx) return;
       ctx.clearRect(0, 0, c.width, c.height);
-      if (ov) { const q = ov.rect; ctx.drawImage(ov.canvas, q.x, q.y, q.w, q.h, q.x, q.y, q.w, q.h); }
-    }, () => undefined);
-    return () => { alive = false; };
+      if (ov) drawOverlay(ctx, ov);
+    };
+    const failed = (e: unknown) => { if (alive) setError(e instanceof Error ? e.message : String(e)); };
+    // a video logo follows the preview's time, like the exported video
+    const follow = () => {
+      const t = timeRef.current();
+      if (ov && !busy && t !== drawn) { busy = true; ov.at(t, false).then(() => { if (alive) { drawn = t; paint(); } }, failed).finally(() => { busy = false; }); }
+      raf = requestAnimationFrame(follow);
+    };
+    void buildOverlay(brand, logo, width, height).then(built => {
+      if (!alive) { built?.dispose(); return; }
+      ov = built;
+      if (ov?.animated) follow(); else paint();
+    }, failed);
+    return () => { alive = false; cancelAnimationFrame(raf); ov?.dispose(); };
   }, [brand, logo, width, height]);
 
   const full = { position: 'absolute', inset: 0, width: '100%', height: '100%' } as const;

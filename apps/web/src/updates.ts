@@ -4,6 +4,12 @@
  */
 export interface Release { date: string; version: string; title: string; changes: string[] }
 export const RELEASES: Release[] = [
+  { date: '2026-11-30', version: '1.1.0', title: 'Video logos, Show Folder and sliding panels', changes: [
+    'The logo in your video can now be a video (MP4, WebM, MOV, MKV, AVI, GIF and more, under 10 MB). It loops silently in the preview and in the finished video.',
+    'Show Folder buttons in Settings, Save locations, open each folder in File Explorer.',
+    'A Collapse sidebar button, and a handle that hides and shows the Studio inspector. Both slide smoothly.',
+    'The Advanced mode setting now says what it shows.',
+  ] },
   { date: '2026-11-28', version: '1.0.0', title: 'Song name, video preview and new themes', changes: [
     'Write the name of the song in your video, with its own font, size, colour, opacity and position.',
     'A large video preview shows the finished picture with theme, logo, name and song; it can play with sound and go full screen.',

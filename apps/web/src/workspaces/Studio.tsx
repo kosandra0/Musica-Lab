@@ -216,7 +216,10 @@ export function Studio({ go }: { go: (w: Workspace) => void }) {
         <StudioProgress />
       </section>
 
-      <aside className={`card inspector ${st.inspector ? '' : 'hidden'}`} aria-label="Inspector">
+      <div className={`inspector-dock ${st.inspector ? '' : 'closed'}`}>
+      <button type="button" className="inspector-handle" aria-expanded={st.inspector} aria-controls="inspector" title={st.inspector ? 'Hide inspector' : 'Show inspector'} aria-label={st.inspector ? 'Hide inspector panel' : 'Show inspector panel'} onClick={() => updateSettings({ inspector: !st.inspector })}><Icon name={st.inspector ? 'chevron' : 'chevronLeft'} size="sm" /></button>
+      <div className="inspector-slide" inert={!st.inspector}>
+      <aside id="inspector" className="card inspector" aria-label="Inspector">
         <h2 style={{ marginBottom: 8 }}>Inspector{s.selected.size ? <span className="dim" style={{ fontWeight: 400, fontSize: '0.85em' }}> · {s.selected.size} selected</span> : null}</h2>
         <Collapsible title="Selection" defaultOpen>
           {one ? (
@@ -265,6 +268,8 @@ export function Studio({ go }: { go: (w: Workspace) => void }) {
           <p className="dim" style={{ fontSize: '0.82em' }}>Used for playback and for exported videos. The first use loads the built-in sound bank (about 38 MB, kept on this device). Browse all instruments in the Instruments workspace.</p>
         </Collapsible>
       </aside>
+      </div>
+      </div>
     </div>
   );
 }

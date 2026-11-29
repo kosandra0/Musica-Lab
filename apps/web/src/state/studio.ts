@@ -480,7 +480,7 @@ export class Studio {
   toProject(): ProjectFile {
     const st = getSettings();
     return createProject({
-      app: { name: 'Musica-Lab', edition: isDesktop() ? 'desktop' : 'web', version: '1.0.0' }, title: this.title, ppq: this.timeline.ppq,
+      app: { name: 'Musica-Lab', edition: isDesktop() ? 'desktop' : 'web', version: '1.1.0' }, title: this.title, ppq: this.timeline.ppq,
       tempos: this.timeline.tempos.map(t => ({ tick: t.tick, uspq: t.uspq })), timeSigs: this.timeline.timeSigs.map(t => ({ tick: t.tick, num: t.num, den: t.den })),
       notes: this.notes.map(n => ({ ...n })), controllers: this.cc.map(e => ({ ...e })),
       tracks: this.channels.map(ch => ({ channel: ch, muted: this.muted.has(ch), instrument: { id: this.instrumentFor(ch) } })),
@@ -549,7 +549,7 @@ export class Studio {
   // ----- unsaved work: what counts, and what goes into the recovery backup -----
   /** Visualizer and video-branding settings as they were when the project was last started, opened or saved. */
   private visualBase: string | null = null;
-  private visualSignature(): string { const st = getSettings(), b = getBranding(); return JSON.stringify([st.vizMode, st.viz, st.viz2d, st.customThemes2d, b.settings, b.logo?.length ?? 0, getEditorView().themeDraft]); }
+  private visualSignature(): string { const st = getSettings(), b = getBranding(); return JSON.stringify([st.vizMode, st.viz, st.viz2d, st.customThemes2d, b.settings, b.logoId, getEditorView().themeDraft]); }
   private markVisualSaved(): void { this.visualBase = this.visualSignature(); }
   get visualUnsaved(): boolean { return this.visualBase !== null && this.visualBase !== this.visualSignature(); }
   get projectUnsaved(): boolean { return this.edited && (this.notes.length > 0 || this.takes.length > 0); }
@@ -560,7 +560,7 @@ export class Studio {
     if (this.recoverable && !this.projectUnsaved) return null; // a backup that has not been claimed is not replaced by a settings change alone
     return {
       savedAt: Date.now(), title: this.title, noteCount: this.notes.length, text: serializeProject(this.toProject()),
-      session: { speed: this.speed, volume: this.volume, branding: getBranding().settings, logo: getBranding().logo, view: getEditorView() },
+      session: { speed: this.speed, volume: this.volume, branding: getBranding().settings, logo: getBranding().logo?.startsWith('data:') ? getBranding().logo : null, view: getEditorView() }, // a video logo stays in this device's storage
     };
   }
   /** Before closing: finishes a recording and writes the backup now. Returns an error message if the backup could not be written. */

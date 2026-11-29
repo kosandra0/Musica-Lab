@@ -21,7 +21,7 @@ function PosGrid({ label, value, onChange }: { label: string; value: BrandPos; o
 /** Optional performer name, song name and logo on the exported video, with a preview of the finished picture. */
 export function BrandingCard(preview: PreviewProps) {
   const { height } = preview;
-  const { settings: b, logo, logoName, logoRemembered, error } = useBranding();
+  const { settings: b, logoName, logoRemembered, error, busy } = useBranding();
   return (
     <div className="card card-pad stack" aria-labelledby="brand-h">
       <h2 id="brand-h">Name, song and logo</h2>
@@ -50,9 +50,11 @@ export function BrandingCard(preview: PreviewProps) {
           <PosGrid label="Name position" value={b.namePos} onChange={namePos => updateBranding({ namePos })} />
         </div>
         <div className="card card-pad stack">
-          <div className="field"><span className="label">Logo image (PNG, JPEG or WebP)</span>
-            <label className="btn" style={{ cursor: 'pointer', alignSelf: 'flex-start' }}>{logo ? 'Change logo…' : 'Choose logo…'}<input type="file" hidden accept="image/png,image/jpeg,image/webp" onChange={e => { const f = e.target.files?.[0]; if (f) void chooseLogo(f); e.target.value = ''; }} /></label></div>
-          {logo && <div className="row"><span className="dim" style={{ fontSize: '0.84em' }}>{logoName}{logoRemembered ? '' : ' (used until the app closes, not remembered)'}</span><Button size="sm" variant="ghost" onClick={removeLogo}>Remove logo</Button></div>}
+          <div className="field"><span className="label">Logo: image or video</span>
+            <label className="btn" style={{ cursor: 'pointer', alignSelf: 'flex-start' }}>{logoName ? 'Change logo…' : 'Choose logo…'}<input type="file" hidden disabled={!!busy} accept="image/png,image/jpeg,image/webp,image/gif,video/*,.mp4,.m4v,.webm,.mov,.mkv,.avi,.wmv,.flv,.ogv,.mpg,.mpeg,.3gp,.ts" onChange={e => { const f = e.target.files?.[0]; if (f) void chooseLogo(f); e.target.value = ''; }} /></label>
+            <span className="dim" style={{ fontSize: '0.82em' }}>Pictures: PNG, JPEG or WebP up to 4 MB. Videos: MP4, WebM, MOV, MKV, AVI, GIF and more, under 10 MB. A video logo loops without sound (a converted video keeps its first 60 seconds).</span></div>
+          {busy && <p className="muted" role="status">{busy}</p>}
+          {logoName && <div className="row"><span className="dim" style={{ fontSize: '0.84em' }}>{logoName}{logoRemembered ? '' : ' (used until the app closes, not remembered)'}</span><Button size="sm" variant="ghost" onClick={removeLogo}>Remove logo</Button></div>}
           {error && <p style={{ color: 'var(--danger)' }} role="alert">{error}</p>}
           <Switch label="Show logo" checked={b.showLogo} onChange={showLogo => updateBranding({ showLogo })} />
           <Slider label="Logo size" value={b.logoSize} min={0.04} max={0.4} step={0.01} onChange={logoSize => updateBranding({ logoSize })} format={v => `${Math.round(v * height)} px high`} />

@@ -92,7 +92,7 @@ export function App() {
       <aside className="sidebar" aria-label="Main navigation">
         <div className="brand">
           <div className="brand-mark">{desktop ? <img src={`./app-icons/${st.appIcon}.png`} alt="" style={{ width: '100%', height: '100%', borderRadius: 'inherit' }} /> : <img src="./app-icons/equalizer-5.png" alt="" style={{ width: '100%', height: '100%', borderRadius: 'inherit' }} />}</div>
-          <div className="brand-text"><div className="brand-name">Musica-Lab</div><div className="brand-sub">{desktop ? 'Desktop' : 'Web'} · v1.0.0</div></div>
+          <div className="brand-text"><div className="brand-name">Musica-Lab</div><div className="brand-sub">{desktop ? 'Desktop' : 'Web'} · v1.1.0</div></div>
         </div>
         <nav className="nav">
           {NAV.map((n, i) => (
@@ -102,6 +102,7 @@ export function App() {
           ))}
         </nav>
         <div className="side-foot">
+          <button type="button" className="nav-item side-toggle" aria-expanded={!st.sidebarCollapsed} onClick={() => updateSettings({ sidebarCollapsed: !st.sidebarCollapsed })} data-tip={st.sidebarCollapsed ? 'Expand sidebar' : undefined} aria-label={st.sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}><Icon name="chevronLeft" /><span className="nav-label">Collapse sidebar</span></button>
           <button type="button" className="nav-item" onClick={() => setLog(true)} data-tip={st.sidebarCollapsed ? 'Update log' : undefined}><Icon name="info" /><span className="nav-label">Update log</span></button>
           <button type="button" className="nav-item" onClick={() => setHelp(true)} data-tip={st.sidebarCollapsed ? 'Keyboard shortcuts (?)' : undefined}><Icon name="help" /><span className="nav-label">Shortcuts</span></button>
         </div>

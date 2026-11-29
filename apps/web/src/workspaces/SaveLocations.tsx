@@ -31,6 +31,7 @@ export function SaveLocations() {
             <div style={{ overflowWrap: 'anywhere' }}>{folders[k.kind] || (k.kind === 'video' ? 'Videos\\Musica-Lab (default)' : 'Windows chooses (default)')}</div>
             <div className="dim" style={{ fontSize: '0.84em' }}>{k.note}</div>
           </div>
+          <Button size="sm" disabled={!folders[k.kind] && k.kind !== 'video'} title={folders[k.kind] || k.kind === 'video' ? 'Open this folder in File Explorer' : 'Choose a folder first'} onClick={() => void call('folder_open', { kind: k.kind })}>Show Folder</Button>
           <Button variant="primary" size="sm" onClick={() => void call('folder_pick', { kind: k.kind })}>Choose folder…</Button>
           <Button variant="ghost" size="sm" disabled={!folders[k.kind]} onClick={() => void call('folder_reset', { kind: k.kind })}>Use default</Button>
         </div>

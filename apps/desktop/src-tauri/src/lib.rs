@@ -1,6 +1,7 @@
 mod files;
 mod shell;
 mod folders;
+mod logo;
 mod history;
 mod playback;
 mod soundbanks;
@@ -728,7 +729,7 @@ pub fn run() {
                 }
             }
         })
-        .invoke_handler(tauri::generate_handler![ffmpeg_status, app_info, render_begin, render_audio, render_audio_chunk, render_audio_finish, render_frame, render_finish, render_cancel, reveal_export, open_sound_settings, shell::set_app_icon, shell::launch_project, shell::set_unsaved, shell::close_prompt_shown, shell::close_now, folders::folders_get, folders::folder_pick, folders::folder_reset, history::history_list, history::history_add_folder, history::history_remove_folder, history::history_reveal, history::history_play, history::history_pick, soundbanks::soundfont_pick, soundbanks::soundfont_read, soundbanks::soundfont_register, soundbanks::soundfont_library, soundbanks::soundfont_remove, files::file_pick_open, files::file_pick_save, files::file_read, files::file_write, files::file_write_bytes, playback::video_pick, playback::video_open_export, playback::playback_copy_start, playback::playback_copy_status, playback::playback_copy_cancel])
+        .invoke_handler(tauri::generate_handler![ffmpeg_status, app_info, render_begin, render_audio, render_audio_chunk, render_audio_finish, render_frame, render_finish, render_cancel, reveal_export, open_sound_settings, shell::set_app_icon, shell::launch_project, shell::set_unsaved, shell::close_prompt_shown, shell::close_now, folders::folders_get, folders::folder_pick, folders::folder_reset, folders::folder_open, logo::logo_convert, history::history_list, history::history_add_folder, history::history_remove_folder, history::history_reveal, history::history_play, history::history_pick, soundbanks::soundfont_pick, soundbanks::soundfont_read, soundbanks::soundfont_register, soundbanks::soundfont_library, soundbanks::soundfont_remove, files::file_pick_open, files::file_pick_save, files::file_read, files::file_write, files::file_write_bytes, playback::video_pick, playback::video_open_export, playback::playback_copy_start, playback::playback_copy_status, playback::playback_copy_cancel])
         .run(tauri::generate_context!())
         .expect("error while running Musica-Lab");
 }

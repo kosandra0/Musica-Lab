@@ -36,6 +36,28 @@ pub async fn folder_pick(kind: String) -> Result<BTreeMap<String, String>, Strin
     Ok(m)
 }
 
+/// Opens a save folder in File Explorer: the chosen one, or for videos the default Videos\Musica-Lab folder.
+#[tauri::command]
+pub fn folder_open(app: tauri::AppHandle, kind: String) -> Result<BTreeMap<String, String>, String> {
+    use std::os::windows::process::CommandExt;
+    use tauri::Manager;
+    check(&kind)?;
+    let m = load();
+    let dir = match (chosen(&kind), m.contains_key(&kind), kind.as_str()) {
+        (Some(d), _, _) => d,
+        (None, true, _) => return Err("The chosen folder no longer exists. Choose it again.".into()),
+        (None, false, "video") => {
+            let d = app.path().video_dir().map_err(|e| format!("Could not find the Videos folder: {e}"))?.join("Musica-Lab");
+            std::fs::create_dir_all(&d).map_err(|e| e.to_string())?;
+            d
+        }
+        _ => return Err("No folder is chosen yet.".into()),
+    };
+    // quoted as one argument: Explorer would otherwise split a path that contains commas
+    std::process::Command::new("explorer.exe").raw_arg(format!("\"{}\"", dir.display())).spawn().map_err(|e| e.to_string())?;
+    Ok(m)
+}
+
 #[tauri::command]
 pub fn folder_reset(kind: String) -> Result<BTreeMap<String, String>, String> {
     check(&kind)?;
