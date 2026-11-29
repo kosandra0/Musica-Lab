@@ -5,11 +5,11 @@
 </p>
 
 <p align="center">
-  <a href="https://kosandra0.github.io/Music-Lab/"><b>Open the web edition</b></a>
+  <a href="https://kosandra0.github.io/Musica-Lab/"><b>Open the web edition</b></a>
   &nbsp;·&nbsp;
-  <a href="https://github.com/kosandra0/Music-Lab/releases/latest"><b>Download the Windows app</b></a>
+  <a href="https://github.com/kosandra0/Musica-Lab/releases/latest"><b>Download the Windows app</b></a>
   &nbsp;·&nbsp;
-  <a href="https://github.com/kosandra0/Music-Lab/releases">All releases</a>
+  <a href="https://github.com/kosandra0/Musica-Lab/releases">All releases</a>
 </p>
 
 Musica-Lab is a piano MIDI editor, recorder and visualizer. Record or import a performance, edit it, add sound and effects, and render it as a falling-notes video in 2D or 3D. It runs as a web page and as a Windows desktop app. Everything stays on your computer: there are no accounts, no cloud storage, no telemetry and no uploads.
@@ -29,7 +29,7 @@ Musica-Lab is a piano MIDI editor, recorder and visualizer. Record or import a p
 
 ## Download and install (Windows)
 
-1. Go to the [latest release](https://github.com/kosandra0/Music-Lab/releases/latest) (marked **Latest**).
+1. Go to the [latest release](https://github.com/kosandra0/Musica-Lab/releases/latest) (marked **Latest**).
 2. Download one of these:
    - `Musica-Lab_1.1.0_x64-setup.exe`: the installer. It adds a Start menu entry and associates `.mlab` project files with Musica-Lab.
    - `musica-lab-desktop.exe`: the app itself, without an installer.
@@ -39,7 +39,7 @@ Requires 64-bit Windows 10 or 11 and Microsoft Edge WebView2 (installed on most 
 
 ## Web edition
 
-The web edition runs in any modern browser at **https://kosandra0.github.io/Music-Lab/**. It is built from this repository by GitHub Pages and uses only local files. Your projects are stored in the browser on your device, so use **Save Project** to keep a copy as a `.mlab` file.
+The web edition runs in any modern browser at **https://kosandra0.github.io/Musica-Lab/**. It is built from this repository by GitHub Pages and uses only local files. Your projects are stored in the browser on your device, so use **Save Project** to keep a copy as a `.mlab` file.
 
 ## Build from source
 
