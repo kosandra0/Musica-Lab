@@ -1,7 +1,6 @@
 /// <reference lib="webworker" />
 // Instrument worker: loads the bundled SoundFont once and renders compositions off the UI thread. Cancelling = terminating this worker.
-import { SoundfontEngine, type ChannelSetup, type LiveSynth, type StreamSynth, type RenderSpec, normalizeEffects } from '@musica-lab/instruments';
-import { pumpLive } from './livePump';
+import { SoundfontEngine, type StreamSynth, type RenderSpec, normalizeEffects } from '@musica-lab/instruments';
 
 const ctx = self as unknown as DedicatedWorkerGlobalScope;
 let engine: Promise<SoundfontEngine> | null = null;
@@ -19,50 +18,6 @@ async function load(url: string): Promise<SoundfontEngine> {
     bytes = all.buffer;
   } else bytes = await res.arrayBuffer();
   return SoundfontEngine.fromBytes(bytes);
-}
-
-type LiveMsg =
-  | { type: 'liveStart'; sfUrl: string; sampleRate: number; channels: ChannelSetup[]; port: MessagePort; effects?: unknown }
-  | { type: 'liveStop' }
-  | { type: 'liveEvent'; ev: { k: 'on' | 'off' | 'cc' | 'bend' | 'pressure' | 'program'; ch: number; a?: number; b?: number; bank?: number; lsb?: number } };
-let live: { synth: LiveSynth; port: MessagePort } | null = null;
-function stopLive(): void { if (!live) return; live.port.close(); live.synth.dispose(); live = null; }
-/**
- * Unpacks the samples of the instruments in use in the background, one key at a time between the audio requests, so that first key presses
- * are not late. Middle keys and normal playing strength come first. A key pressed before its turn is simply unpacked then.
- */
-function warmSamples(warmer: LiveSynth, channels: ChannelSetup[], wanted: () => boolean): void {
-  const heard = [...new Map(channels.filter(c => c.channel !== 9).map(c => [`${c.bank}:${c.bankLsb ?? 0}:${c.program}`, c.channel])).values()];
-  const pitches = Array.from({ length: 88 }, (_, i) => 21 + i).sort((a, b) => Math.abs(a - 64) - Math.abs(b - 64));
-  const jobs = [72, 96, 48, 120, 24].flatMap(v => pitches.flatMap(p => heard.map(ch => [ch, p, v] as const)));
-  let next = 0;
-  const step = (): void => {
-    const job = jobs[next++];
-    if (!job || !wanted()) { warmer.dispose(); return; }
-    warmer.warm(...job); setTimeout(step, 0);
-  };
-  setTimeout(step, 0);
-}
-async function onLive(m: LiveMsg): Promise<void> {
-  if (m.type === 'liveStop') { stopLive(); return; }
-  if (m.type === 'liveEvent') {
-    const s = live?.synth; if (!s) return; const e = m.ev;
-    if (e.k === 'on') s.noteOn(e.ch, e.a!, e.b!); else if (e.k === 'off') s.noteOff(e.ch, e.a!);
-    else if (e.k === 'cc') s.cc(e.ch, e.a!, e.b!); else if (e.k === 'bend') s.bend(e.ch, e.a!); else if (e.k === 'pressure') s.channelPressure(e.ch, e.a!);
-    else if (e.k === 'program') s.setProgram(e.ch, e.bank ?? 0, e.lsb ?? 0, e.a!);
-    return;
-  }
-  stopLive();
-  engine ??= load(m.sfUrl).catch(err => { engine = null; throw err; });
-  const eng = await engine;
-  const synth = eng.createLive(m.sampleRate, m.channels);
-  synth.setEffects(normalizeEffects(m.effects)); // the same mixer chain as playback and export
-  const port = m.port;
-  const pump = pumpLive((l, r) => synth.block(l, r, l.length), (l, r) => port.postMessage({ l, r }, [l.buffer, r.buffer]));
-  port.onmessage = e => { if (live?.port === port) pump((e.data as { want: number }).want); }; // the audio worklet asks for what it needs
-  live = { synth, port };
-  ctx.postMessage({ type: 'liveReady' });
-  warmSamples(eng.createLive(m.sampleRate, m.channels), m.channels, () => live?.synth === synth);
 }
 
 // ---- live playback: blocks are synthesized just ahead of what the audio worklet has played (it reports its position), so edits are heard at once.
@@ -113,10 +68,9 @@ async function onUser(m: UserMsg): Promise<void> {
   } catch (err) { ctx.postMessage({ type: 'userBankError', id: m.id, message: err instanceof Error ? err.message : String(err) }); }
 }
 
-ctx.onmessage = async (e: MessageEvent<UserMsg | LiveMsg | StreamMsg | { type: 'render'; id: number; sfUrl: string; spec: RenderSpec; pcm16?: boolean }>) => {
+ctx.onmessage = async (e: MessageEvent<UserMsg | StreamMsg | { type: 'render'; id: number; sfUrl: string; spec: RenderSpec; pcm16?: boolean }>) => {
   const m = e.data;
   if (m.type === 'userBankAdd' || m.type === 'userBankRemove' || m.type === 'userBankInspect') { await onUser(m); return; }
-  if (m.type === 'liveStart' || m.type === 'liveStop' || m.type === 'liveEvent') { try { await onLive(m); } catch (err) { ctx.postMessage({ type: 'liveError', message: err instanceof Error ? err.message : String(err) }); } return; }
   if (m.type === 'streamStart' || m.type === 'streamUpdate' || m.type === 'streamStop') {
     streamQueue = streamQueue.then(() => onStream(m)).catch(err => { ctx.postMessage({ type: 'streamError', message: err instanceof Error ? err.message : String(err) }); });
     return;

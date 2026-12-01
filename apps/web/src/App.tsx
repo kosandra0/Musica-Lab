@@ -92,7 +92,7 @@ export function App() {
       <aside className="sidebar" aria-label="Main navigation">
         <div className="brand">
           <div className="brand-mark">{desktop ? <img src={`./app-icons/${st.appIcon}.png`} alt="" style={{ width: '100%', height: '100%', borderRadius: 'inherit' }} /> : <img src="./app-icons/equalizer-5.png" alt="" style={{ width: '100%', height: '100%', borderRadius: 'inherit' }} />}</div>
-          <div className="brand-text"><div className="brand-name">Musica-Lab</div><div className="brand-sub">{desktop ? 'Desktop' : 'Web'} · v1.1.0</div></div>
+          <div className="brand-text"><div className="brand-name">Musica-Lab</div><div className="brand-sub">{desktop ? 'Desktop' : 'Web'} · v1.1.1</div></div>
         </div>
         <nav className="nav">
           {NAV.map((n, i) => (

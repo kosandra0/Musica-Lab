@@ -480,7 +480,7 @@ export class Studio {
   toProject(): ProjectFile {
     const st = getSettings();
     return createProject({
-      app: { name: 'Musica-Lab', edition: isDesktop() ? 'desktop' : 'web', version: '1.1.0' }, title: this.title, ppq: this.timeline.ppq,
+      app: { name: 'Musica-Lab', edition: isDesktop() ? 'desktop' : 'web', version: '1.1.1' }, title: this.title, ppq: this.timeline.ppq,
       tempos: this.timeline.tempos.map(t => ({ tick: t.tick, uspq: t.uspq })), timeSigs: this.timeline.timeSigs.map(t => ({ tick: t.tick, num: t.num, den: t.den })),
       notes: this.notes.map(n => ({ ...n })), controllers: this.cc.map(e => ({ ...e })),
       tracks: this.channels.map(ch => ({ channel: ch, muted: this.muted.has(ch), instrument: { id: this.instrumentFor(ch) } })),

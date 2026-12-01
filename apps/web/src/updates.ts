@@ -4,6 +4,11 @@
  */
 export interface Release { date: string; version: string; title: string; changes: string[] }
 export const RELEASES: Release[] = [
+  { date: '2026-12-01', version: '1.1.1', title: 'Keys sound at once', changes: [
+    'Playing a MIDI keyboard no longer has a long delay before the sound. The piano now plays directly on the audio thread, with nothing queued in front of the speakers.',
+    'The delay no longer grows while you play.',
+    'The middle of the keyboard is loaded before the piano reports ready, so first key presses are on time. A simple tone plays for a few seconds while the piano loads.',
+  ] },
   { date: '2026-11-30', version: '1.1.0', title: 'Video logos, Show Folder and sliding panels', changes: [
     'The logo in your video can now be a video (MP4, WebM, MOV, MKV, AVI, GIF and more, under 10 MB). It loops silently in the preview and in the finished video.',
     'Show Folder buttons in Settings, Save locations, open each folder in File Explorer.',

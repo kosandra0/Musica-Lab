@@ -22,7 +22,7 @@ class InstrumentHost {
   private set(p: Partial<HostStatus>): void { this.status = { ...this.status, ...p }; this.listeners.forEach(l => l()); }
   get busy(): boolean { return this.current !== null; }
 
-  private sfUrl(): string { return new URL('soundfonts/MuseScore_General.sf3', document.baseURI).href; }
+  sfUrl(): string { return new URL('soundfonts/MuseScore_General.sf3', document.baseURI).href; }
   private spawn(): Worker {
     const w = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
     w.onmessage = (e: MessageEvent) => {
@@ -33,8 +33,7 @@ class InstrumentHost {
       if (m.type === 'userBankError') { this.userWait.get(u.id!)?.fail(new Error(u.message ?? 'The SoundFont could not be loaded.')); return; }
       if (m.type === 'userBankRemoved') return;
       if (m.type === 'streamError') { this.streamFailed?.((m as { message?: string }).message ?? 'The instrument sound could not be played.'); return; }
-      if (m.type === 'liveReady') this.liveReady?.(); else if (m.type === 'liveError') this.liveFailed?.((m as { message?: string }).message ?? 'Live instrument failed');
-      else if (m.type === 'status') this.set({ phase: m.phase!, message: m.message ?? '' });
+      if (m.type === 'status') this.set({ phase: m.phase!, message: m.message ?? '' });
       else if (m.type === 'loadProgress') this.set({ loadFraction: m.f ?? 0 });
       else if (m.type === 'progress' && m.id === this.current?.id) this.set({ progress: m.f ?? 0 });
       else if (m.type === 'done' && m.id === this.current?.id) {
@@ -54,7 +53,7 @@ class InstrumentHost {
     w.onerror = ev => { const cur = this.current; this.current = null; this.worker = null; this.set({ phase: 'idle', message: '' }); cur?.reject(new Error(`The instrument engine stopped: ${ev.message || 'unknown error'}`)); };
     return w;
   }
-  private recycle(): void { this.worker?.terminate(); this.worker = null; this.rendersInWorker = 0; this.userLoaded.clear(); this.onReset?.(); this.onStreamReset?.(); }
+  private recycle(): void { this.worker?.terminate(); this.worker = null; this.rendersInWorker = 0; this.userLoaded.clear(); this.onStreamReset?.(); }
   // ---- imported SoundFonts (desktop). Banks are sent to the worker only when a render or live synth needs them, and again after the worker is replaced.
   private userLoaded = new Set<string>();
   private userWait = new Map<string, { ok: () => void; fail: (e: Error) => void }>();
@@ -62,20 +61,25 @@ class InstrumentHost {
   private inspectSeq = 0;
   /** Supplies a bank's bytes (desktop: read from the library folder). Set by the library service. */
   userBankSource: ((id: string) => Promise<ArrayBuffer>) | null = null;
-  async ensureUserBanks(channels: { bank: number }[]): Promise<void> {
+  /** The banks besides the built-in one that these channels play from (bundled pianos and imported SoundFonts). */
+  extraBanks(channels: { bank: number }[]): { id: string; offset: number; file?: string }[] {
     const need = new Map<string, { id: string; offset: number; file?: string }>();
     for (const c of channels) { const b = bundledBankForBank(c.bank) ?? userBankForOffset(c.bank); if (b) need.set(b.id, b); }
-    for (const b of need.values()) {
+    return [...need.values()];
+  }
+  async bankBytes(b: { id: string; file?: string }): Promise<ArrayBuffer> {
+    if (b.file) { // bundled piano bank: a local app file (the service worker caches it for offline use on first use)
+      const res = await fetch(new URL(b.file, document.baseURI).href).catch(() => null);
+      if (!res?.ok) throw new Error('That piano has to be loaded once while online before it can be used offline.');
+      return res.arrayBuffer();
+    }
+    if (!this.userBankSource) throw new Error('Imported SoundFonts are only available in Musica-Lab Desktop.');
+    return this.userBankSource(b.id);
+  }
+  async ensureUserBanks(channels: { bank: number }[]): Promise<void> {
+    for (const b of this.extraBanks(channels)) {
       if (this.userLoaded.has(b.id)) continue;
-      let bytes: ArrayBuffer;
-      if (b.file) { // bundled piano bank: a local app file (the service worker caches it for offline use on first use)
-        const res = await fetch(new URL(b.file, document.baseURI).href).catch(() => null);
-        if (!res?.ok) throw new Error('That piano has to be loaded once while online before it can be used offline.');
-        bytes = await res.arrayBuffer();
-      } else {
-        if (!this.userBankSource) throw new Error('Imported SoundFonts are only available in Musica-Lab Desktop.');
-        bytes = await this.userBankSource(b.id);
-      }
+      const bytes = await this.bankBytes(b);
       this.worker ??= this.spawn();
       await new Promise<void>((ok, fail) => { this.userWait.set(b.id, { ok, fail }); this.worker!.postMessage({ type: 'userBankAdd', sfUrl: this.sfUrl(), id: b.id, offset: b.offset, bytes }, [bytes]); }).finally(() => this.userWait.delete(b.id));
       this.userLoaded.add(b.id);
@@ -87,15 +91,6 @@ class InstrumentHost {
     this.worker ??= this.spawn(); const rid = ++this.inspectSeq;
     return new Promise(resolve => { this.inspects.set(rid, resolve); this.worker!.postMessage({ type: 'userBankInspect', rid, bytes }, [bytes]); });
   }
-  /** Called when the worker was replaced (recycled or cancelled): live monitoring must start again. */
-  onReset: (() => void) | null = null;
-  liveReady: (() => void) | null = null;
-  liveFailed: ((msg: string) => void) | null = null;
-  liveStart(sampleRate: number, channels: { bank: number }[], port: MessagePort, effects?: unknown): void {
-    this.ensureUserBanks(channels).then(() => { this.worker ??= this.spawn(); this.worker.postMessage({ type: 'liveStart', sfUrl: this.sfUrl(), sampleRate, channels, port, effects }, [port]); }, e => this.liveFailed?.(e instanceof Error ? e.message : String(e)));
-  }
-  liveStop(): void { this.worker?.postMessage({ type: 'liveStop' }); }
-  liveEvent(ev: unknown): void { this.worker?.postMessage({ type: 'liveEvent', ev }); }
   get hasWorker(): boolean { return this.worker !== null; }
 
   // ---- live playback (see StreamSynth). Messages are queued so that an edit can never overtake the start it belongs to.

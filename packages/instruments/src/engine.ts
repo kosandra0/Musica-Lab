@@ -91,6 +91,8 @@ export class LiveSynth {
     if (this.fx) { for (let i = 0; i < n; i++) { l[i] = l[i]! * MASTER_GAIN; r[i] = r[i]! * MASTER_GAIN; } this.fx.process(l, r, n); for (let i = 0; i < n; i++) { l[i] = softLimit(l[i]!); r[i] = softLimit(r[i]!); } return; }
     for (let i = 0; i < n; i++) { l[i] = softLimit(l[i]! * MASTER_GAIN); r[i] = softLimit(r[i]! * MASTER_GAIN); }
   }
+  /** Limits how many voices sound at once (the oldest and quietest give way), to bound the work done per audio block. */
+  limitVoices(cap: number): void { this.synth!.setSystemParameter('voiceCap', cap); }
   /**
    * Sounds one key silently so its samples are unpacked before the first real press (unpacking on demand delays that note by a tenth of a
    * second or more). Use on a throwaway synthesizer: the unpacked samples stay in the shared bank.

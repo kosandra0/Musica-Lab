@@ -1,10 +1,11 @@
 import { findInstrument, AUTO_INSTRUMENT_ID, BASIC_VOICE_ID } from '@musica-lab/instruments';
 import { instrumentHost } from './host';
+import type { LiveEvent, LiveMsg, LiveReply } from './liveCore';
+import workletUrl from './live.worklet.ts?worker&url';
 
 /**
- * Live keyboard monitoring with the selected sampled instrument. The audio comes from a real-time synthesizer inside the instrument worker
- * (the same engine, bank, gain and limiter as playback and export; no second copy of the samples) and reaches the speakers through an
- * AudioWorklet, with the worker's MessagePort connected to it directly (no main-thread hop for audio).
+ * Live keyboard monitoring with the selected sampled instrument. The audio comes from a real-time synthesizer on the audio thread (an
+ * AudioWorklet with the same engine, bank, gain and limiter as playback and export), so nothing is queued between a key and the speakers.
  */
 export class LiveMonitor {
   private node: AudioWorkletNode | null = null;
@@ -12,7 +13,7 @@ export class LiveMonitor {
   private ready = false;
   private sig = '';
   /** latest meter values from the worklet (for tests and diagnostics) */
-  stats = { peak: 0, fill: 0, target: 0, lastPeakAt: 0 };
+  stats = { peak: 0, lastPeakAt: 0 };
   private analyser: AnalyserNode | null = null;
   constructor(private readonly context: () => AudioContext, private readonly output?: () => AudioNode) {}
   get active(): boolean { return this.ready; }
@@ -33,30 +34,47 @@ export class LiveMonitor {
     this.starting = this.doStart(channels, sig).finally(() => { this.starting = null; });
     await this.starting;
   }
+  /** what the audio thread already holds (it keeps the banks between restarts) */
+  private hasBank = false; private sent = new Set<string>();
+  private reply: ((m: LiveReply) => void) | null = null;
   private async doStart(channels: { channel: number; bank: number; bankLsb: number; program: number; volume?: number }[], sig: string): Promise<void> {
     const ctx = this.context(); void ctx.resume();
     if (!this.node) {
-      await ctx.audioWorklet.addModule(new URL('live-worklet.js', document.baseURI).href);
-      this.node = new AudioWorkletNode(ctx, 'live-ring', { numberOfInputs: 0, outputChannelCount: [2] });
-      this.node.port.onmessage = e => { const d = e.data as { peak: number; fill: number; target: number }; this.stats = { peak: d.peak, fill: d.fill, target: d.target, lastPeakAt: d.peak > 0.001 ? performance.now() : this.stats.lastPeakAt }; };
+      await ctx.audioWorklet.addModule(workletUrl);
+      this.node = new AudioWorkletNode(ctx, 'live-synth', { numberOfInputs: 0, outputChannelCount: [2] });
+      this.node.port.onmessage = e => {
+        const d = e.data as LiveReply | { type: 'level'; peak: number };
+        if (d.type === 'level') this.stats = { peak: d.peak, lastPeakAt: d.peak > 0.001 ? performance.now() : this.stats.lastPeakAt };
+        else if (this.reply) this.reply(d); else if (d.type === 'error') { this.ready = false; this.sig = ''; }
+      };
       this.node.connect(this.output?.() ?? ctx.destination);
       this.analyser = ctx.createAnalyser(); this.analyser.fftSize = 2048; this.node.connect(this.analyser);
-      instrumentHost.onReset = () => { this.ready = false; this.sig = ''; };
     }
-    const ch = new MessageChannel();
-    this.node.port.postMessage({ port: ch.port2 }, [ch.port2]);
+    const banks = instrumentHost.extraBanks(channels), keep = banks.map(b => b.id);
+    for (const id of [...this.sent]) if (!keep.includes(id)) this.sent.delete(id);
+    const extra: { id: string; offset: number; bytes: ArrayBuffer }[] = [];
+    for (const b of banks) if (!this.sent.has(b.id)) extra.push({ id: b.id, offset: b.offset, bytes: await instrumentHost.bankBytes(b) });
+    let bank: ArrayBuffer | undefined;
+    if (!this.hasBank) {
+      const res = await fetch(instrumentHost.sfUrl());
+      if (!res.ok) throw new Error(`The instrument bank could not be loaded (${res.status}).`);
+      bank = await res.arrayBuffer();
+    }
     await new Promise<void>((resolve, reject) => {
-      instrumentHost.liveReady = () => resolve(); instrumentHost.liveFailed = m => reject(new Error(m));
-      instrumentHost.liveStart(ctx.sampleRate, channels, ch.port1, this.fx ?? undefined);
+      this.reply = m => { this.reply = null; if (m.type === 'ready') resolve(); else { this.hasBank = false; this.sent.clear(); reject(new Error(m.message)); } };
+      this.send({ type: 'start', ...(bank ? { bank } : {}), extra, keep, channels, effects: this.fx ?? undefined }, [...(bank ? [bank] : []), ...extra.map(x => x.bytes)]);
+      this.hasBank = true; for (const x of extra) this.sent.add(x.id);
     });
     this.ready = true; this.sig = sig;
   }
-  noteOn(ch: number, pitch: number, vel: number): void { if (this.ready) instrumentHost.liveEvent({ k: 'on', ch, a: pitch, b: vel }); }
-  noteOff(ch: number, pitch: number): void { if (this.ready) instrumentHost.liveEvent({ k: 'off', ch, a: pitch }); }
-  cc(ch: number, controller: number, value: number): void { if (this.ready) instrumentHost.liveEvent({ k: 'cc', ch, a: controller, b: value }); }
-  bend(ch: number, value: number): void { if (this.ready) instrumentHost.liveEvent({ k: 'bend', ch, a: value }); }
-  pressure(ch: number, value: number): void { if (this.ready) instrumentHost.liveEvent({ k: 'pressure', ch, a: value }); }
-  program(ch: number, program: number): void { if (this.ready) instrumentHost.liveEvent({ k: 'program', ch, a: program, bank: 0, lsb: 0 }); }
+  private send(m: LiveMsg, transfer: Transferable[] = []): void { this.node?.port.postMessage(m, transfer); }
+  private event(ev: LiveEvent): void { if (this.ready) this.send({ type: 'event', ev }); }
+  noteOn(ch: number, pitch: number, vel: number): void { this.event({ k: 'on', ch, a: pitch, b: vel }); }
+  noteOff(ch: number, pitch: number): void { this.event({ k: 'off', ch, a: pitch }); }
+  cc(ch: number, controller: number, value: number): void { this.event({ k: 'cc', ch, a: controller, b: value }); }
+  bend(ch: number, value: number): void { this.event({ k: 'bend', ch, a: value }); }
+  pressure(ch: number, value: number): void { this.event({ k: 'pressure', ch, a: value }); }
+  program(ch: number, program: number): void { this.event({ k: 'program', ch, a: program, bank: 0, lsb: 0 }); }
   /** spectral centroid (Hz) and peak of what is being output now: used to check that different instruments really sound different live */
   spectrum(): { centroidHz: number; peak: number } {
     if (!this.analyser) return { centroidHz: 0, peak: 0 };
@@ -65,6 +83,6 @@ export class LiveMonitor {
     return { centroidHz: den > 0 ? num / den : 0, peak: this.stats.peak };
   }
   /** All Notes Off on every channel (stop, disconnect, error recovery). */
-  allOff(): void { if (!this.ready) return; for (let ch = 0; ch < 16; ch++) { instrumentHost.liveEvent({ k: 'cc', ch, a: 64, b: 0 }); instrumentHost.liveEvent({ k: 'cc', ch, a: 123, b: 0 }); } }
-  stop(): void { if (this.ready || this.starting) instrumentHost.liveStop(); this.ready = false; this.sig = ''; }
+  allOff(): void { for (let ch = 0; ch < 16; ch++) { this.cc(ch, 64, 0); this.cc(ch, 123, 0); } }
+  stop(): void { if (this.ready || this.starting) this.send({ type: 'stop' }); this.ready = false; this.sig = ''; }
 }
