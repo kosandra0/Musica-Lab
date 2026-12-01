@@ -1,6 +1,7 @@
 /// <reference lib="webworker" />
 // Instrument worker: loads the bundled SoundFont once and renders compositions off the UI thread. Cancelling = terminating this worker.
 import { SoundfontEngine, type ChannelSetup, type LiveSynth, type StreamSynth, type RenderSpec, normalizeEffects } from '@musica-lab/instruments';
+import { pumpLive } from './livePump';
 
 const ctx = self as unknown as DedicatedWorkerGlobalScope;
 let engine: Promise<SoundfontEngine> | null = null;
@@ -24,8 +25,24 @@ type LiveMsg =
   | { type: 'liveStart'; sfUrl: string; sampleRate: number; channels: ChannelSetup[]; port: MessagePort; effects?: unknown }
   | { type: 'liveStop' }
   | { type: 'liveEvent'; ev: { k: 'on' | 'off' | 'cc' | 'bend' | 'pressure' | 'program'; ch: number; a?: number; b?: number; bank?: number; lsb?: number } };
-let live: { synth: LiveSynth; timer: ReturnType<typeof setInterval>; port: MessagePort } | null = null;
-function stopLive(): void { if (!live) return; clearInterval(live.timer); live.port.close(); live.synth.dispose(); live = null; }
+let live: { synth: LiveSynth; port: MessagePort } | null = null;
+function stopLive(): void { if (!live) return; live.port.close(); live.synth.dispose(); live = null; }
+/**
+ * Unpacks the samples of the instruments in use in the background, one key at a time between the audio requests, so that first key presses
+ * are not late. Middle keys and normal playing strength come first. A key pressed before its turn is simply unpacked then.
+ */
+function warmSamples(warmer: LiveSynth, channels: ChannelSetup[], wanted: () => boolean): void {
+  const heard = [...new Map(channels.filter(c => c.channel !== 9).map(c => [`${c.bank}:${c.bankLsb ?? 0}:${c.program}`, c.channel])).values()];
+  const pitches = Array.from({ length: 88 }, (_, i) => 21 + i).sort((a, b) => Math.abs(a - 64) - Math.abs(b - 64));
+  const jobs = [72, 96, 48, 120, 24].flatMap(v => pitches.flatMap(p => heard.map(ch => [ch, p, v] as const)));
+  let next = 0;
+  const step = (): void => {
+    const job = jobs[next++];
+    if (!job || !wanted()) { warmer.dispose(); return; }
+    warmer.warm(...job); setTimeout(step, 0);
+  };
+  setTimeout(step, 0);
+}
 async function onLive(m: LiveMsg): Promise<void> {
   if (m.type === 'liveStop') { stopLive(); return; }
   if (m.type === 'liveEvent') {
@@ -40,15 +57,12 @@ async function onLive(m: LiveMsg): Promise<void> {
   const eng = await engine;
   const synth = eng.createLive(m.sampleRate, m.channels);
   synth.setEffects(normalizeEffects(m.effects)); // the same mixer chain as playback and export
-  const port = m.port, sr = m.sampleRate, LEAD = Math.round(sr * 0.03), BLOCK = 128;
-  const t0 = performance.now(); let produced = 0;
-  const timer = setInterval(() => {
-    const want = Math.round(((performance.now() - t0) * sr) / 1000) + LEAD;
-    if (want - produced > sr / 4) produced = want - LEAD; // the worker was busy (an offline render): skip the stale gap instead of flooding the output
-    while (produced < want) { const l = new Float32Array(BLOCK), r = new Float32Array(BLOCK); synth.block(l, r, BLOCK); port.postMessage({ l, r }, [l.buffer, r.buffer]); produced += BLOCK; }
-  }, 4);
-  live = { synth, timer, port };
+  const port = m.port;
+  const pump = pumpLive((l, r) => synth.block(l, r, l.length), (l, r) => port.postMessage({ l, r }, [l.buffer, r.buffer]));
+  port.onmessage = e => { if (live?.port === port) pump((e.data as { want: number }).want); }; // the audio worklet asks for what it needs
+  live = { synth, port };
   ctx.postMessage({ type: 'liveReady' });
+  warmSamples(eng.createLive(m.sampleRate, m.channels), m.channels, () => live?.synth === synth);
 }
 
 // ---- live playback: blocks are synthesized just ahead of what the audio worklet has played (it reports its position), so edits are heard at once.

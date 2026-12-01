@@ -91,6 +91,15 @@ export class LiveSynth {
     if (this.fx) { for (let i = 0; i < n; i++) { l[i] = l[i]! * MASTER_GAIN; r[i] = r[i]! * MASTER_GAIN; } this.fx.process(l, r, n); for (let i = 0; i < n; i++) { l[i] = softLimit(l[i]!); r[i] = softLimit(r[i]!); } return; }
     for (let i = 0; i < n; i++) { l[i] = softLimit(l[i]! * MASTER_GAIN); r[i] = softLimit(r[i]! * MASTER_GAIN); }
   }
+  /**
+   * Sounds one key silently so its samples are unpacked before the first real press (unpacking on demand delays that note by a tenth of a
+   * second or more). Use on a throwaway synthesizer: the unpacked samples stay in the shared bank.
+   */
+  warm(channel: number, pitch: number, velocity: number): void {
+    this.noteOn(channel, pitch, velocity);
+    this.synth!.process(new Float32Array(128), new Float32Array(128), 0, 128);
+    this.cc(channel, 120, 0); // all sound off
+  }
   dispose(): void {
     if (!this.synth) return;
     try { this.synth.soundBankManager.deleteSoundBank('live', false); } catch { /* already detached */ }

@@ -12,7 +12,7 @@ export class LiveMonitor {
   private ready = false;
   private sig = '';
   /** latest meter values from the worklet (for tests and diagnostics) */
-  stats = { peak: 0, fill: 0, lastPeakAt: 0 };
+  stats = { peak: 0, fill: 0, target: 0, lastPeakAt: 0 };
   private analyser: AnalyserNode | null = null;
   constructor(private readonly context: () => AudioContext, private readonly output?: () => AudioNode) {}
   get active(): boolean { return this.ready; }
@@ -38,7 +38,7 @@ export class LiveMonitor {
     if (!this.node) {
       await ctx.audioWorklet.addModule(new URL('live-worklet.js', document.baseURI).href);
       this.node = new AudioWorkletNode(ctx, 'live-ring', { numberOfInputs: 0, outputChannelCount: [2] });
-      this.node.port.onmessage = e => { const d = e.data as { peak: number; fill: number }; this.stats = { peak: d.peak, fill: d.fill, lastPeakAt: d.peak > 0.001 ? performance.now() : this.stats.lastPeakAt }; };
+      this.node.port.onmessage = e => { const d = e.data as { peak: number; fill: number; target: number }; this.stats = { peak: d.peak, fill: d.fill, target: d.target, lastPeakAt: d.peak > 0.001 ? performance.now() : this.stats.lastPeakAt }; };
       this.node.connect(this.output?.() ?? ctx.destination);
       this.analyser = ctx.createAnalyser(); this.analyser.fftSize = 2048; this.node.connect(this.analyser);
       instrumentHost.onReset = () => { this.ready = false; this.sig = ''; };

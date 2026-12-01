@@ -675,6 +675,7 @@ export class Studio {
       this.lastEvent = `${kind === 0x90 && m.d2 ? 'Note On' : kind === 0x80 || kind === 0x90 ? 'Note Off' : kind === 0xb0 ? `CC ${m.d1}` : '0x' + m.status.toString(16)} · ${m.d1} · ${m.d2}`;
       const ch = m.status & 15, wantId = this.instrumentFor(ch), sampled = (wantId === 'auto' || isSoundfontId(wantId)) && this.live.active;
       if (sampled) {
+        if ((kind === 0x80 || kind === 0x90 && m.d2 === 0) && this.held.has(m.d1)) this.synth.tone(m.d1, 0, false, this.held); // a key first heard on the built-in tone (the sampled sound was still starting)
         if (kind === 0x90 && m.d2 > 0) this.live.noteOn(ch, m.d1, m.d2);
         else if (kind === 0x80 || kind === 0x90) this.live.noteOff(ch, m.d1);
         else if (kind === 0xb0) this.live.cc(ch, m.d1, m.d2);
