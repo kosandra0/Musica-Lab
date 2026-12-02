@@ -42,6 +42,17 @@ export interface RenderSpec {
 export const DECODED_SAMPLE_BUDGET = 192 * 1024 * 1024;
 /** Fixed gain applied to the synthesizer output, and the level above which the soft limiter starts to act. */
 export const MASTER_GAIN = 3, LIMIT_KNEE = 0.8;
+/** Unpacked audio of one sample of a bank (MAIN_BANK or an imported/bundled bank id), handed from a background thread to the audio thread. */
+export interface DecodedSample { bank: string; index: number; data: Float32Array; rate: number }
+export const MAIN_BANK = 'main';
+/** A synthesizer voice, as far as live voice management needs it (spessasynth_core internals, checked against version 4.4.12). */
+interface Voice { isActive: boolean; channel: number; midiNote: number; startTime: number; overrideReleaseVolEnv: number; isInRelease: boolean; releaseVoice(time: number, minNoteLength?: number): void }
+/** Fade-out used to free a live voice: -5400 timecents, about 45 ms. */
+const FADE_TC = -5400;
+/** Voices kept free for the next keys while playing live (a piano key uses up to 4 voices; this leaves room for an 8-note chord). */
+export const VOICE_HEADROOM = 32;
+/** First synthesizer channel used for hidden octave-shifted copies of the instruments (0-15 are the normal MIDI channels). */
+const SHADOW_FIRST = 16;
 const softLimit = (x: number): number => { const a = Math.abs(x); return a <= LIMIT_KNEE ? x : Math.sign(x) * (LIMIT_KNEE + (1 - LIMIT_KNEE) * Math.tanh((a - LIMIT_KNEE) / (1 - LIMIT_KNEE))); };
 export interface RenderResult { left: Float32Array; right: Float32Array; sampleRate: number; /** highest absolute sample after gain and limiter */ peak: number; /** true when the soft limiter had to act */ scaled: boolean }
 
@@ -71,19 +82,112 @@ export class LiveSynth {
     this.synth.soundBankManager.addSoundBank(bank, 'live');
     for (const x of extra) { this.synth.soundBankManager.addSoundBank(x.bank, 'user-' + x.id, x.offset); this.extra.push('user-' + x.id); }
     while (this.synth.midiChannels.length < 16) this.synth.createMIDIChannel();
-    for (const c of channels) { this.setProgram(c.channel, c.bank, c.bankLsb ?? 0, c.program); if (c.volume !== undefined) this.cc(c.channel, 7, c.volume); }
+    // Coarse tuning changes only the pitch, not which sample is chosen (needed by the octave-shifted shadow channels below).
+    this.synth.setSystemParameter('pitchBasedKeyShift', true);
+    for (const c of channels) {
+      this.setProgram(c.channel, c.bank, c.bankLsb ?? 0, c.program);
+      if (c.volume !== undefined) { this.patch.get(c.channel)!.volume = c.volume; this.cc(c.channel, 7, c.volume); }
+    }
     this.bank = bank;
   }
   private bank: BasicSoundBank;
+  /** each channel's instrument, so the hidden shadow channels can copy it */
+  private patch = new Map<number, { bank: number; lsb: number; program: number; volume?: number }>();
+  /** shadow channels: (channel * 4 + octave slot) -> synthesizer channel */
+  private shadows = new Map<number, number>();
+  /** where each sounding key went: (channel * 128 + key) -> [synthesizer channel, key played] */
+  private sounding = new Map<number, [number, number]>();
   setProgram(channel: number, bank: number, lsb: number, program: number): void {
-    const s = this.synth!; type C = Parameters<typeof s.controllerChange>[1];
-    s.controllerChange(channel, 0 as C, bank); s.controllerChange(channel, 32 as C, lsb); s.programChange(channel, program);
+    const p = this.patch.get(channel); this.patch.set(channel, { ...p, bank, lsb, program });
+    this.applyPatch(channel, channel);
+    for (const [slot, to] of this.shadows) if (slot >> 3 === channel) this.applyPatch(to, channel);
   }
-  noteOn(ch: number, pitch: number, vel: number): void { this.synth!.noteOn(ch, pitch, vel); }
-  noteOff(ch: number, pitch: number): void { this.synth!.noteOff(ch, pitch); }
-  cc(ch: number, controller: number, value: number): void { this.synth!.controllerChange(ch, controller as Parameters<SpessaSynthProcessor['controllerChange']>[1], value); }
-  bend(ch: number, value: number): void { this.synth!.pitchWheel(ch, value); }
-  channelPressure(ch: number, v: number): void { this.synth!.channelPressure(ch, v); }
+  private applyPatch(to: number, channel: number): void {
+    const s = this.synth!, p = this.patch.get(channel); type C = Parameters<typeof s.controllerChange>[1];
+    if (!p) return;
+    s.controllerChange(to, 0 as C, p.bank); s.controllerChange(to, 32 as C, p.lsb); s.programChange(to, p.program);
+    if (to !== channel && p.volume !== undefined) s.controllerChange(to, 7 as C, p.volume);
+  }
+  /**
+   * A bank has samples only for part of the 128 keys (MuseScore_General's piano: 12-108), so other keys (a higher keyboard octave,
+   * transpose) would be silent. Such a key is played one to three octaves nearer the middle on a hidden channel (16 and up) that has the
+   * same instrument and is tuned back by the same number of octaves, so it sounds at its true pitch.
+   */
+  private shadowOf(channel: number, octaves: number): number {
+    const slot = channel * 8 + octaves + 3;
+    const known = this.shadows.get(slot); if (known !== undefined) return known;
+    const s = this.synth!; type C = Parameters<typeof s.controllerChange>[1];
+    const to = SHADOW_FIRST + slot;
+    while (s.midiChannels.length <= to) s.createMIDIChannel();
+    this.shadows.set(slot, to);
+    this.applyPatch(to, channel);
+    // RPN 2, coarse tuning: data value 64 = no shift
+    for (const [c, v] of [[101, 0], [100, 2], [6, 64 + 12 * octaves], [38, 0], [101, 127], [100, 127]] as const) s.controllerChange(to, c as C, v);
+    s.controllerChange(to, 64 as C, s.midiChannels[channel]!.midiControllers[64]! >> 7); // current pedal
+    return to;
+  }
+  /** true when the last note-on of `key` on synthesizer channel `ch` started at least one voice (the bank has a sample for it) */
+  private started(ch: number, key: number): boolean {
+    const s = this.synth as unknown as { voices: { isActive: boolean; channel: number; midiNote: number; startTime: number }[]; currentTime: number };
+    for (const v of s.voices) if (v.isActive && v.channel === ch && v.midiNote === key && v.startTime === s.currentTime) return true;
+    return false;
+  }
+  private cap = 256;
+  private get core(): { voices: Voice[]; currentTime: number } { return this.synth as unknown as { voices: Voice[]; currentTime: number }; }
+  /** Starts a short fade-out of one voice (FADE_TC), instead of letting it be cut off mid-wave. */
+  private fade(v: Voice): void { v.overrideReleaseVolEnv = FADE_TC; v.isInRelease = false; v.releaseVoice(this.core.currentTime, 0); }
+  /**
+   * Called before a key starts. When every voice is busy the synthesizer reuses the oldest one at once, which cuts that sound off
+   * mid-wave (a click; with the pedal down and fast chords this happened on almost every note). Instead, a key struck again fades its
+   * previous sound (as a piano's hammer damps the string), and the oldest sounds fade out early enough that VOICE_HEADROOM voices stay free.
+   */
+  private makeRoom(ch: number, key: number): void {
+    const vs = this.core.voices, cap = Math.min(this.cap, vs.length);
+    let busy = 0;
+    for (let i = 0; i < cap; i++) {
+      const v = vs[i]!; if (!v.isActive || v.overrideReleaseVolEnv === FADE_TC) continue;
+      if (v.channel === ch && v.midiNote === key) { this.fade(v); continue; }
+      busy++;
+    }
+    for (let excess = busy - (cap - VOICE_HEADROOM); excess > 0; excess--) {
+      let oldest: Voice | null = null;
+      for (let i = 0; i < cap; i++) { const v = vs[i]!; if (v.isActive && v.overrideReleaseVolEnv !== FADE_TC && (!oldest || v.startTime < oldest.startTime)) oldest = v; }
+      if (!oldest) return;
+      this.fade(oldest);
+    }
+  }
+  noteOn(ch: number, pitch: number, vel: number): void {
+    const k = ch * 128 + pitch;
+    this.sounding.delete(k);
+    if (vel > 0) this.makeRoom(ch, pitch);
+    this.synth!.noteOn(ch, pitch, vel);
+    if (ch === 9 || ch >= 16 || this.started(ch, pitch)) return;
+    const dir = pitch >= 64 ? 1 : -1; // silent key: try one, two, three octaves towards the middle
+    for (let n = 1; n <= 3; n++) {
+      const key = pitch - 12 * n * dir; if (key < 0 || key > 127) return;
+      const to = this.shadowOf(ch, n * dir);
+      this.synth!.noteOn(to, key, vel);
+      if (this.started(to, key)) { this.sounding.set(k, [to, key]); return; }
+    }
+  }
+  noteOff(ch: number, pitch: number): void {
+    const k = ch * 128 + pitch, s = this.sounding.get(k);
+    if (s) { this.synth!.noteOff(s[0], s[1]); this.sounding.delete(k); } else this.synth!.noteOff(ch, pitch);
+  }
+  /** a channel and its shadows */
+  private targets(ch: number): number[] {
+    const out = [ch];
+    if (ch < 16) for (const [slot, to] of this.shadows) if (slot >> 3 === ch) out.push(to);
+    return out;
+  }
+  cc(ch: number, controller: number, value: number): void {
+    // tuning/parameter messages and bank select stay on the channel itself (the shadows keep their own tuning)
+    const own = controller === 0 || controller === 32 || controller === 6 || controller === 38 || (controller >= 96 && controller <= 101);
+    for (const c of own ? [ch] : this.targets(ch)) this.synth!.controllerChange(c, controller as Parameters<SpessaSynthProcessor['controllerChange']>[1], value);
+    if (controller === 120 || controller === 123) for (const k of [...this.sounding.keys()]) if (k >> 7 === ch) this.sounding.delete(k);
+  }
+  bend(ch: number, value: number): void { for (const c of this.targets(ch)) this.synth!.pitchWheel(c, value); }
+  channelPressure(ch: number, v: number): void { for (const c of this.targets(ch)) this.synth!.channelPressure(c, v); }
   /** Renders up to 128 frames into l and r (same gain and limiter as offline). */
   block(l: Float32Array, r: Float32Array, n: number): void {
     l.fill(0, 0, n); r.fill(0, 0, n);
@@ -92,7 +196,7 @@ export class LiveSynth {
     for (let i = 0; i < n; i++) { l[i] = softLimit(l[i]! * MASTER_GAIN); r[i] = softLimit(r[i]! * MASTER_GAIN); }
   }
   /** Limits how many voices sound at once (the oldest and quietest give way), to bound the work done per audio block. */
-  limitVoices(cap: number): void { this.synth!.setSystemParameter('voiceCap', cap); }
+  limitVoices(cap: number): void { this.cap = cap; this.synth!.setSystemParameter('voiceCap', cap); }
   /**
    * Sounds one key silently so its samples are unpacked before the first real press (unpacking on demand delays that note by a tenth of a
    * second or more). Use on a throwaway synthesizer: the unpacked samples stay in the shared bank.
@@ -205,6 +309,46 @@ export class SoundfontEngine {
   /** Parses and keeps an imported bank. Throws an Error with a readable message if the file is not usable. */
   addUserBank(id: string, bytes: ArrayBuffer, offset: number): void { this.user.set(id, { bank: SoundBankLoader.fromArrayBuffer(bytes), offset }); }
   removeUserBank(id: string): void { this.user.delete(id); }
+
+  // ---- unpacking samples away from the audio thread (live monitoring)
+  private bankById(id: string): BasicSoundBank | undefined { return id === MAIN_BANK ? this.bank : this.user.get(id)?.bank; }
+  /**
+   * Every sample the given channels' instruments use, as (bank id, index into that bank's samples). A channel's bank number selects an
+   * imported or bundled bank when it is at or above that bank's offset and the bank has the preset; otherwise the built-in bank.
+   */
+  liveSamples(channels: ChannelSetup[]): { bank: string; index: number }[] {
+    const out: { bank: string; index: number }[] = [], seen = new Set<string>();
+    const add = (id: string, bank: BasicSoundBank, msb: number, lsb: number, program: number): boolean => {
+      const p = bank.presets.find(x => !x.isGMGSDrum && x.bankMSB === msb && x.bankLSB === lsb && x.program === program)
+        ?? bank.presets.find(x => !x.isGMGSDrum && x.bankMSB === msb && x.program === program);
+      if (!p) return false;
+      for (const z of p.zones) for (const iz of z.instrument.zones) {
+        for (const s of [iz.sample, iz.sample.linkedSample]) {
+          const i = s ? bank.samples.indexOf(s) : -1, k = `${id}:${i}`;
+          if (i >= 0 && !seen.has(k)) { seen.add(k); out.push({ bank: id, index: i }); }
+        }
+      }
+      return true;
+    };
+    for (const c of channels) {
+      if (c.channel === 9) continue;
+      const users = [...this.user].filter(([, u]) => u.offset <= c.bank).sort((a, b) => b[1].offset - a[1].offset);
+      if (users.some(([id, u]) => add(id, u.bank, c.bank - u.offset, c.bankLsb ?? 0, c.program))) continue;
+      if (!add(MAIN_BANK, this.bank, c.bank, c.bankLsb ?? 0, c.program)) add(MAIN_BANK, this.bank, 0, 0, c.program); // the synthesizer falls back to bank 0 too
+    }
+    return out;
+  }
+  /** Unpacks one sample and returns a copy of its audio (the bank here keeps nothing, so memory stays flat). */
+  decodeSample(bankId: string, index: number): DecodedSample | null {
+    const s = this.bankById(bankId)?.samples[index]; if (!s) return null;
+    const data = s.getAudioData().slice();
+    s.releaseDecoded();
+    return { bank: bankId, index, data, rate: s.sampleRate };
+  }
+  /** Gives samples their unpacked audio, so playing them never unpacks on the audio thread. Cheap: no copy, no decoding. */
+  installSamples(list: DecodedSample[]): void {
+    for (const d of list) { const s = this.bankById(d.bank)?.samples[d.index]; if (s && s.sampleRate === d.rate) s.setAudioData(d.data, d.rate); }
+  }
   /** Checks an imported file without keeping it: header, parse, and a preset list. Never throws. */
   static async inspect(bytes: ArrayBuffer): Promise<BankInspection> {
     const head = new Uint8Array(bytes, 0, Math.min(12, bytes.byteLength));

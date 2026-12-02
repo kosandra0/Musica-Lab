@@ -1,5 +1,5 @@
 // Imported file by file, not from the package index: the audio thread lacks browser functions (such as TextEncoder) that other parts use.
-import { SoundfontEngine, type ChannelSetup, type LiveSynth } from '../../../../packages/instruments/src/engine';
+import { SoundfontEngine, type ChannelSetup, type DecodedSample, type LiveSynth } from '../../../../packages/instruments/src/engine';
 import { normalizeEffects } from '../../../../packages/instruments/src/effects';
 
 export interface LiveEvent { k: 'on' | 'off' | 'cc' | 'bend' | 'pressure' | 'program'; ch: number; a?: number; b?: number; bank?: number; lsb?: number }
@@ -7,10 +7,15 @@ export type LiveMsg =
   /** `bank` is sent with the first start only; `extra` are the other banks not sent before, `keep` all the other banks still wanted */
   | { type: 'start'; bank?: ArrayBuffer; extra: { id: string; offset: number; bytes: ArrayBuffer }[]; keep: string[]; channels: ChannelSetup[]; effects?: unknown }
   | { type: 'event'; ev: LiveEvent }
+  /** samples unpacked by a background worker (see liveDecode.worker.ts) */
+  | { type: 'samples'; list: DecodedSample[] }
   | { type: 'stop' };
 export type LiveReply = { type: 'ready' } | { type: 'error'; message: string };
-/** Most voices sounding at once while playing live. More than this overloads the audio thread of a two-core computer with the pedal down. */
-export const LIVE_VOICES = 96;
+/**
+ * Most voices sounding at once while playing live (a piano key uses up to 4). With samples unpacked off the audio thread, 128 voices took
+ * about 0.25 ms per 2.67 ms block on the owner's Pentium G3240 (Node, 2026-12-02); the oldest sounds fade out early to keep 32 free.
+ */
+export const LIVE_VOICES = 128;
 
 /**
  * The live synthesizer, running on the audio thread itself: a key is sounded in the very next audio block, with no sound queued between
@@ -31,6 +36,7 @@ export class LiveCore {
 
   handle(m: LiveMsg): Promise<void> {
     if (m.type === 'event') { this.event(m.ev); return this.queue; }
+    if (m.type === 'samples') { this.engine?.installSamples(m.list); return this.queue; }
     this.queue = this.queue.then(async () => {
       this.release();
       if (m.type === 'stop') return;

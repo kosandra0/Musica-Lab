@@ -1,6 +1,7 @@
 import { findInstrument, AUTO_INSTRUMENT_ID, BASIC_VOICE_ID } from '@musica-lab/instruments';
 import { instrumentHost } from './host';
 import type { LiveEvent, LiveMsg, LiveReply } from './liveCore';
+import type { DecodeReply } from './liveDecode.worker';
 import workletUrl from './live.worklet.ts?worker&url';
 
 /**
@@ -52,10 +53,12 @@ export class LiveMonitor {
     }
     const banks = instrumentHost.extraBanks(channels), keep = banks.map(b => b.id);
     for (const id of [...this.sent]) if (!keep.includes(id)) this.sent.delete(id);
+    for (const k of [...this.installed]) { const id = k.slice(0, k.lastIndexOf(':')); if (id !== 'main' && !keep.includes(id)) this.installed.delete(k); }
     const extra: { id: string; offset: number; bytes: ArrayBuffer }[] = [];
     for (const b of banks) if (!this.sent.has(b.id)) extra.push({ id: b.id, offset: b.offset, bytes: await instrumentHost.bankBytes(b) });
     let bank: ArrayBuffer | undefined;
     if (!this.hasBank) {
+      this.installed.clear();
       const res = await fetch(instrumentHost.sfUrl());
       if (!res.ok) throw new Error(`The instrument bank could not be loaded (${res.status}).`);
       bank = await res.arrayBuffer();
@@ -66,6 +69,41 @@ export class LiveMonitor {
       this.hasBank = true; for (const x of extra) this.sent.add(x.id);
     });
     this.ready = true; this.sig = sig;
+    void this.decodeInBackground(channels).catch(() => { /* keys then unpack on first use, as before */ });
+  }
+  /** samples already unpacked and handed to the audio thread ("bank:index") */
+  private installed = new Set<string>();
+  private decoder: Worker | null = null;
+  /**
+   * Unpacks every sample of the live instruments in a worker and hands the audio to the audio thread. Without this, the first press of each
+   * key and loudness unpacked its samples on the audio thread (up to about 0.1 s): that key sounded late and the output stalled (crackles).
+   */
+  private async decodeInBackground(channels: { channel: number; bank: number; bankLsb: number; program: number }[]): Promise<void> {
+    this.decoder?.terminate();
+    const w = new Worker(new URL('./liveDecode.worker.ts', import.meta.url), { type: 'module' });
+    this.decoder = w;
+    try {
+      const res = await fetch(instrumentHost.sfUrl());
+      if (!res.ok) throw new Error(`bank ${res.status}`);
+      const bank = await res.arrayBuffer();
+      const extra: { id: string; offset: number; bytes: ArrayBuffer }[] = [];
+      for (const b of instrumentHost.extraBanks(channels)) extra.push({ id: b.id, offset: b.offset, bytes: await instrumentHost.bankBytes(b) });
+      if (this.decoder !== w) return; // superseded by a newer start or a stop
+      await new Promise<void>(resolve => {
+        w.onmessage = (e: MessageEvent<DecodeReply>) => {
+          const d = e.data;
+          if (d.type === 'samples') {
+            if (this.decoder !== w || !this.ready) return;
+            for (const x of d.list) this.installed.add(`${x.bank}:${x.index}`);
+            this.send({ type: 'samples', list: d.list }, d.list.map(x => x.data.buffer));
+          } else resolve();
+        };
+        w.onerror = () => resolve();
+        w.postMessage({ bank, extra, channels, skip: [...this.installed] }, [bank, ...extra.map(x => x.bytes)]);
+      });
+    } finally {
+      w.terminate(); if (this.decoder === w) this.decoder = null;
+    }
   }
   private send(m: LiveMsg, transfer: Transferable[] = []): void { this.node?.port.postMessage(m, transfer); }
   private event(ev: LiveEvent): void { if (this.ready) this.send({ type: 'event', ev }); }
@@ -84,5 +122,5 @@ export class LiveMonitor {
   }
   /** All Notes Off on every channel (stop, disconnect, error recovery). */
   allOff(): void { for (let ch = 0; ch < 16; ch++) { this.cc(ch, 64, 0); this.cc(ch, 123, 0); } }
-  stop(): void { if (this.ready || this.starting) this.send({ type: 'stop' }); this.ready = false; this.sig = ''; }
+  stop(): void { this.decoder?.terminate(); this.decoder = null; if (this.ready || this.starting) this.send({ type: 'stop' }); this.ready = false; this.sig = ''; }
 }

@@ -4,6 +4,12 @@
  */
 export interface Release { date: string; version: string; title: string; changes: string[] }
 export const RELEASES: Release[] = [
+  { date: '2026-12-02', version: '1.1.2', title: 'Fast playing without cracks, every key sounds', changes: [
+    'Playing fast with the pedal down and big chords no longer cracks or cuts notes off. Older notes now fade out smoothly to make room for new ones.',
+    'Every sample of your instrument is now unpacked in the background after you connect. A key played for the first time no longer arrives late or stops the sound for a moment.',
+    'Keys above C8 and below C0, from an octave shift or transpose on your keyboard, now sound at their true pitch instead of staying silent. This works with every instrument, including the bundled pianos.',
+    'Striking a key again while it still rings (pedal down) now damps its previous sound, as on a real piano.',
+  ] },
   { date: '2026-12-01', version: '1.1.1', title: 'Keys sound at once', changes: [
     'Playing a MIDI keyboard no longer has a long delay before the sound. The piano now plays directly on the audio thread, with nothing queued in front of the speakers.',
     'The delay no longer grows while you play.',

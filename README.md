@@ -16,7 +16,7 @@ Musica-Lab is a piano MIDI editor, recorder and visualizer. Record or import a p
 
 ## Features
 
-- **Live playing:** your MIDI keyboard sounds at once with the sampled instruments; the synthesizer runs on the audio thread.
+- **Live playing:** your MIDI keyboard sounds at once with the sampled instruments; the synthesizer runs on the audio thread, samples are unpacked in the background, and every key from the lowest to the highest MIDI note sounds.
 - **Recording and import:** record from a MIDI keyboard with accurate timing, metronome and takes, or import `.mid` files.
 - **Studio editor:** piano-roll editing, quantize, transpose, velocity editing and **Even velocity** (brings all notes to one level, with undo), plus instant playback changes while the song plays.
 - **Sound:** sampled and SoundFont instruments (import your own `.sf2`/`.sf3`), equaliser, reverb, other effects, pitch shift and volume.
@@ -32,7 +32,7 @@ Musica-Lab is a piano MIDI editor, recorder and visualizer. Record or import a p
 
 1. Go to the [latest release](https://github.com/kosandra0/Musica-Lab/releases/latest) (marked **Latest**).
 2. Download one of these:
-   - `Musica-Lab_1.1.1_x64-setup.exe`: the installer. It adds a Start menu entry and associates `.mlab` project files with Musica-Lab.
+   - `Musica-Lab_1.1.2_x64-setup.exe`: the installer. It adds a Start menu entry and associates `.mlab` project files with Musica-Lab.
    - `musica-lab-desktop.exe`: the app itself, without an installer.
 3. Run the file. Windows may show a SmartScreen warning for an app that is not yet widely downloaded; check the file against the SHA-256 checksum listed in the release notes before you run it.
 
@@ -75,9 +75,11 @@ The render tests (`packages/render`) are slow (several minutes) and run separate
 | `apps/web/public/soundfonts` | Bundled SoundFonts (licences in each folder) |
 | `tools` | Helper scripts for export validation, instrument catalog and notation |
 
-## Known issues (version 1.1.1)
+## Known issues (version 1.1.2)
 
 - While playing live, most of the remaining delay is the audio output of Windows and your device (about 30 to 50 ms on the test PC). Bluetooth speakers and headphones add much more.
+- Keys above C8 and below C0 now sound when you play live. Notes that far out in an imported MIDI file still stay silent in playback and in exported videos.
+- Right after connecting, the instrument's samples are unpacked in the background for about 10 seconds. Until then, the first press of a key can still be a little late.
 - Rendering is slow on low-powered PCs: a 2 minute 48 second video took about 28 minutes to render on a 2-core test PC.
 - In 2D videos, the sustain badge can overlap a performer name placed in the top-right corner.
 - The installer has not been tested on a clean Windows installation.
