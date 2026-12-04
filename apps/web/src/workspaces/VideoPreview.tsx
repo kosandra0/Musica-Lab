@@ -20,6 +20,8 @@ function Screen({ width, height, engine, fps, tail, quality3d, shadows, time }: 
   const overlay = useRef<HTMLCanvasElement>(null);
   const [error, setError] = useState('');
   const timeRef = useRef(time); timeRef.current = time;
+  /** rectangles of the branding overlay; the 2D SUSTAIN badge keeps clear of them */
+  const reserved = useRef<readonly { x: number; y: number; w: number; h: number }[]>([]);
   const shared = useMemo(() => sharedViz(st.viz, s.score.splitPitch), [st.viz, s.score.splitPitch]);
   const revision = s.contentRev;
 
@@ -32,14 +34,16 @@ function Screen({ width, height, engine, fps, tail, quality3d, shadows, time }: 
     let alive = true, raf = 0, drawn = NaN;
     let render: ((t: number) => void) | null = null, release = () => {};
     const { scene } = planExport2D({ notes: s.playNotes, timeline: s.playTimeline, cc64: s.cc64, fps, sampleRate: 48000, tailSec: tail, audioPedal: 'respect', shared });
-    const loop = () => { const t = timeRef.current(); if (render && t !== drawn) { render(t); drawn = t; } raf = requestAnimationFrame(loop); };
+    let seen = reserved.current;
+    const loop = () => { const t = timeRef.current(); if (render && (t !== drawn || seen !== reserved.current)) { seen = reserved.current; render(t); drawn = t; } raf = requestAnimationFrame(loop); };
     const start = async () => {
       if (engine === '2d') {
         const snap = snapshot2d(s, st, shared), ctx = canvas.getContext('2d');
         if (!ctx) throw new Error('Canvas 2D is not available.');
         const r = new FallingNotes2D(ctx);
         r.setSettings(snap.settings, snap.shared); r.setTheme(snap.theme); r.resize(width, height, 1); r.setScene(scene);
-        render = t => { r.renderAt(t, { fps }); }; release = () => r.dispose();
+        let placed: unknown = null;
+        render = t => { if (placed !== reserved.current) { placed = reserved.current; r.setReserved(reserved.current); } r.renderAt(t, { fps }); }; release = () => r.dispose();
       } else {
         const { createExportView } = await import('../export/video3d');
         if (!alive) return;
@@ -70,6 +74,7 @@ function Screen({ width, height, engine, fps, tail, quality3d, shadows, time }: 
     void buildOverlay(brand, logo, width, height).then(built => {
       if (!alive) { built?.dispose(); return; }
       ov = built;
+      reserved.current = ov?.layers.map(l => l.rect) ?? []; // the 2D SUSTAIN badge moves out of the branding's way (same as the export)
       if (ov?.animated) follow(); else paint();
     }, failed);
     return () => { alive = false; cancelAnimationFrame(raf); ov?.dispose(); };

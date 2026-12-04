@@ -36,7 +36,13 @@ export class LiveCore {
 
   handle(m: LiveMsg): Promise<void> {
     if (m.type === 'event') { this.event(m.ev); return this.queue; }
-    if (m.type === 'samples') { this.engine?.installSamples(m.list); return this.queue; }
+    if (m.type === 'samples') {
+      this.engine?.installSamples(m.list);
+      // The background worker unpacks every sample of the instruments, so the audio thread stops unpacking samples itself while the
+      // keyboard is idle: one such unpack takes up to a tenth of a second, which cut out notes still ringing under the pedal.
+      if (this.warmer) { this.warmer.dispose(); this.warmer = null; this.jobs = []; }
+      return this.queue;
+    }
     this.queue = this.queue.then(async () => {
       this.release();
       if (m.type === 'stop') return;

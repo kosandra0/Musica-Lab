@@ -88,6 +88,7 @@ export async function startExport2D(req: ExportRequest): Promise<void> {
     r.resize(req.width, req.height, 1); // export is always one device pixel per pixel
     r.setScene(scene);
     ov = await buildOverlay(snap.branding, snap.logo, req.width, req.height); // text rendered once; a video logo advances with the frames
+    r.setReserved(ov?.layers.map(l => l.rect) ?? []); // the SUSTAIN badge keeps clear of the branding, as in the preview
     set({ stage: 'frames' });
     let tDraw = 0, tRead = 0, tSend = 0;
     for (let f = 0; f < plan.frameCount; f++) {

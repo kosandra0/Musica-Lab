@@ -32,7 +32,7 @@ Musica-Lab is a piano MIDI editor, recorder and visualizer. Record or import a p
 
 1. Go to the [latest release](https://github.com/kosandra0/Musica-Lab/releases/latest) (marked **Latest**).
 2. Download one of these:
-   - `Musica-Lab_1.1.2_x64-setup.exe`: the installer. It adds a Start menu entry and associates `.mlab` project files with Musica-Lab.
+   - `Musica-Lab_2.0.0_x64-setup.exe`: the installer. It adds a Start menu entry and associates `.mlab` project files with Musica-Lab.
    - `musica-lab-desktop.exe`: the app itself, without an installer.
 3. Run the file. Windows may show a SmartScreen warning for an app that is not yet widely downloaded; check the file against the SHA-256 checksum listed in the release notes before you run it.
 
@@ -75,13 +75,13 @@ The render tests (`packages/render`) are slow (several minutes) and run separate
 | `apps/web/public/soundfonts` | Bundled SoundFonts (licences in each folder) |
 | `tools` | Helper scripts for export validation, instrument catalog and notation |
 
-## Known issues (version 1.1.2)
+## Known issues (version 2.0.0)
 
+- The app cannot switch the audio output device by itself in the desktop edition (Windows only reveals device names to apps with microphone permission, which Musica-Lab does not ask for). Use **Choose in Windows (volume mixer)** in Settings.
 - While playing live, most of the remaining delay is the audio output of Windows and your device (about 30 to 50 ms on the test PC). Bluetooth speakers and headphones add much more.
-- Keys above C8 and below C0 now sound when you play live. Notes that far out in an imported MIDI file still stay silent in playback and in exported videos.
+- Keys above C8 and below C0 sound in live playing, playback and exported videos by borrowing the nearest recorded key 1 to 3 octaves away. A key with no recording within 3 octaves stays silent, and the highest borrowed keys can sound a little brighter than a real piano.
 - Right after connecting, the instrument's samples are unpacked in the background for about 10 seconds. Until then, the first press of a key can still be a little late.
 - Rendering is slow on low-powered PCs: a 2 minute 48 second video took about 28 minutes to render on a 2-core test PC.
-- In 2D videos, the sustain badge can overlap a performer name placed in the top-right corner.
 - The installer has not been tested on a clean Windows installation.
 - A video logo has a transparent background only if the video format stores transparency (for example WebM with alpha, or GIF); an MP4 is drawn as a rectangle.
 - In the web edition a video logo must be a format the browser can play (MP4 H.264 or WebM). The desktop app converts other formats with FFmpeg.

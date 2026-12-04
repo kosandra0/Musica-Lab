@@ -121,7 +121,9 @@ export function VisualizerPage({ go, modeSwitch }: { go: (w: Workspace) => void;
     <div className="page" style={{ flexDirection: 'row', gap: 'var(--sp-3)' }}>
       <div className="viz-stage" ref={stageRef} style={{ flex: 1, minWidth: 0 }}>
         <canvas ref={canvasRef} aria-label="3D falling-note visualizer" />
-        {modeSwitch && <div className="viz-top">{modeSwitch}</div>}
+        {/* With Score + keyboard the score panel fills the top of the picture: the mode buttons sit just below it, so clefs, measure
+            numbers and the playhead stay readable (the panel's height is the same split the renderer uses) */}
+        {modeSwitch && <div className="viz-top" style={strip ? { top: `calc(${Math.min(0.6, Math.max(0.25, v.scoreSplit ?? 0.4)) * 100}% + 12px)` } : undefined}>{modeSwitch}</div>}
         {error && <div className="viz-fallback"><div className="stack" style={{ alignItems: 'center' }}><Icon name="alert" size="lg" /><h2>3D view unavailable</h2><p>{error}</p><Button onClick={() => updateViz({ quality: 'reduced' })}>Try reduced quality</Button></div></div>}
         {!error && empty && (
           <div className="viz-fallback"><div className="stack" style={{ alignItems: 'center' }}>

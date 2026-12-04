@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BRAND_POSITIONS, DEFAULT_BRANDING, compositeOverlay, layoutBranding, normalizeBranding, placeBox } from '../src';
+import { BRAND_POSITIONS, DEFAULT_BRANDING, compositeOverlay, layoutBranding, normalizeBranding, placeBox, sustainBadgeY } from '../src';
 
 const W = 1920, H = 1080, tw = (px: number) => px * 6; // a 6-em-wide name
 const on = (p: Partial<typeof DEFAULT_BRANDING>) => ({ ...DEFAULT_BRANDING, enabled: true, name: 'Ada', ...p });
@@ -48,5 +48,19 @@ describe('video branding', () => {
   it('validates stored settings', () => {
     const n = normalizeBranding({ enabled: true, name: 'x'.repeat(200), nameSize: 9, textColor: 'red', namePos: 'zz', logoOpacity: -1 });
     expect(n.name.length).toBe(80); expect(n.nameSize).toBe(0.12); expect(n.textColor).toBe('#ffffff'); expect(n.namePos).toBe('tr'); expect(n.logoOpacity).toBe(0.1);
+  });
+});
+
+describe('SUSTAIN badge and branding', () => {
+  it('moves the badge below a branding box it would overlap, and nowhere else', () => {
+    expect(sustainBadgeY(560, 70, 20, [], 360)).toBe(10);
+    expect(sustainBadgeY(560, 70, 20, [{ x: 20, y: 10, w: 100, h: 40 }], 360)).toBe(10); // logo top left: no clash
+    expect(sustainBadgeY(560, 70, 20, [{ x: 480, y: 12, w: 150, h: 22 }], 360)).toBe(40); // name top right: below it
+    // name and song stacked top right: below both
+    expect(sustainBadgeY(560, 70, 20, [{ x: 480, y: 12, w: 150, h: 22 }, { x: 500, y: 36, w: 130, h: 20 }], 360)).toBe(62);
+    // the same layout the preview and the export use, for the default name position (top right) at 640x360
+    const lay = layoutBranding({ ...DEFAULT_BRANDING, enabled: true, name: 'Performer Name' }, 640, 360, null, px => px * 8);
+    const y = sustainBadgeY(560, 70, 20, [lay.bounds!], 360);
+    expect(y).toBeGreaterThanOrEqual(lay.bounds!.y + lay.bounds!.h);
   });
 });

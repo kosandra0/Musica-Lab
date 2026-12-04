@@ -4,6 +4,13 @@
  */
 export interface Release { date: string; version: string; title: string; changes: string[] }
 export const RELEASES: Release[] = [
+  { date: '2026-12-04', version: '2.0.0', title: 'Every key sounds everywhere, steadier live sound', changes: [
+    'Notes above C8 or below C0 (from transpose, octave shift or an imported file) now sound at their true pitch in Studio playback and in exported 2D and 3D videos too, not only when playing live. Your recorded notes are not changed.',
+    'Fixed: a very high or very low key struck again while it was still sounding could keep ringing after you let go.',
+    'Live playing: the sound no longer stops for a moment while a sample is being unpacked during a pause; this is now done only in the background.',
+    'In the video picture, the SUSTAIN sign moves below your name or song title instead of covering it.',
+    'In 3D Score + keyboard view, the 2D/3D buttons sit below the score so they no longer cover its first bars.',
+  ] },
   { date: '2026-12-02', version: '1.1.2', title: 'Fast playing without cracks, every key sounds', changes: [
     'Playing fast with the pedal down and big chords no longer cracks or cuts notes off. Older notes now fade out smoothly to make room for new ones.',
     'Every sample of your instrument is now unpacked in the background after you connect. A key played for the first time no longer arrives late or stops the sound for a moment.',

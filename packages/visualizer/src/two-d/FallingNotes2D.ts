@@ -528,16 +528,34 @@ export class FallingNotes2D implements VisualizerRenderer {
     const { ctx } = this, th = this.theme;
     const text = 'SUSTAIN', fs = 10;
     ctx.font = `700 ${fs}px 'Segoe UI', system-ui, sans-serif`;
-    const w = ctx.measureText(text).width + 16, x = this.w - w - 10, y = 10;
+    const w = ctx.measureText(text).width + 16, x = this.w - w - 10, y = sustainBadgeY(x, w, 20, this.reserved, this.h);
     ctx.fillStyle = rgba(th.accent, 0.22); rr(ctx, x, y, w, 20, 10); ctx.fill();
     ctx.strokeStyle = rgba(th.accent, 0.7); ctx.lineWidth = 1; rr(ctx, x + 0.5, y + 0.5, w - 1, 19, 10); ctx.stroke();
     ctx.fillStyle = rgba(th.accent, 0.95); ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(text, x + 8, y + 10.5);
     ctx.textBaseline = 'alphabetic';
   }
 
+  /** Screen areas taken by overlays drawn on top (performer name, song title, logo): the SUSTAIN badge moves out of their way. */
+  private reserved: readonly BadgeRect[] = [];
+  setReserved(rects: readonly BadgeRect[]): void { this.reserved = rects; }
+
   /** Fraction of the key press ramp (0..1) for a pitch at t. Exposed for tests. */
   keyDepthAt(pitch: number, t: number): number { return keyDepths(this.scene, t).get(pitch) ?? 0; }
   static readonly RELEASE_SEC = RELEASE_SEC;
 
   dispose(): void { this.disposed = true; this.scene = EMPTY_SCENE; }
+}
+
+export interface BadgeRect { x: number; y: number; w: number; h: number }
+/**
+ * Top of the SUSTAIN badge (top right, 10 px from the edge). When an overlay drawn on top of the picture (branding) would cover it, the badge
+ * moves just below that overlay, so both stay readable; the preview and the exported video pass the same rectangles, so they match.
+ */
+export function sustainBadgeY(x: number, w: number, h: number, reserved: readonly BadgeRect[], frameH: number): number {
+  let y = 10;
+  for (let moved = true, n = 0; moved && n < 8; n++) {
+    moved = false;
+    for (const r of reserved) if (x < r.x + r.w && x + w > r.x && y < r.y + r.h && y + h > r.y) { y = Math.ceil(r.y + r.h + 6); moved = true; }
+  }
+  return Math.min(y, Math.max(10, frameH - h - 10));
 }

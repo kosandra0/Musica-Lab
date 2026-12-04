@@ -76,15 +76,16 @@ describe('imported SoundFont banks', () => {
     registerUserBank({ id: 'abc', name: 'Test', offset: 64, presets: insp.presets });
     try {
       const spec = (bank: number, program: number): RenderSpec => ({ sampleRate: 44100, channels: [{ channel: 0, bank, bankLsb: 0, program }], totalSamples: 44100 * 2, events: [{ sample: 0, kind: 'noteOn', channel: 0, pitch: 60, velocity: 100 }, { sample: 44100, kind: 'noteOff', channel: 0, pitch: 60 }] });
-      const before = eng.render(spec(0, 0)).left;
+      const left = (sp: RenderSpec): Float32Array => { const r = eng.render(sp); if (!r) throw new Error('render cancelled'); return r.left; };
+      const before = left(spec(0, 0));
       eng.addUserBank('abc', copy(good), 64);
       expect(eng.hasUserBank('abc')).toBe(true);
-      const sine = eng.render(spec(64, 0)).left, hollow = eng.render(spec(64, 5)).left, after = eng.render(spec(0, 0)).left;
+      const sine = left(spec(64, 0)), hollow = left(spec(64, 5)), after = left(spec(0, 0));
       expect(rms(sine)).toBeGreaterThan(0.01); expect(rms(hollow)).toBeGreaterThan(0.01);
       let diff = 0; for (let i = 0; i < 44100; i++) diff += Math.abs(sine[i]! - hollow[i]!); expect(diff).toBeGreaterThan(50);
       expect(Array.from(after.slice(0, 5000))).toEqual(Array.from(before.slice(0, 5000))); // built-in bank is bit-identical with and without an imported bank attached
       // an imported preset keeps the engine rules: renders are bit-identical when repeated
-      expect(Array.from(eng.render(spec(64, 5)).left.slice(0, 5000))).toEqual(Array.from(hollow.slice(0, 5000)));
+      expect(Array.from(left(spec(64, 5)).slice(0, 5000))).toEqual(Array.from(hollow.slice(0, 5000)));
       // live synthesizer sees the imported bank too
       const live = eng.createLive(44100, [{ channel: 0, bank: 64, bankLsb: 0, program: 5 }]);
       live.noteOn(0, 60, 100); const l = new Float32Array(128), r = new Float32Array(128); let peak = 0;

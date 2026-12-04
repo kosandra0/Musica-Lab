@@ -9,6 +9,7 @@ The built-in instrument library is the **MuseScore_General 0.2.0** SoundFont (MI
 - **Verified playable: 271 of 272** (179 of 180 different presets). Failure: Hawaiian Guitar (sf-8-0-26): hard clipping.
 - Acoustically different sounds: **about 150-158 of the 180 different presets**. Measured by comparing a 32-band spectrum of the same middle C: the string-section presets (Violins/Violas/Celli/Basses x Tremolo/Pizzicato/Fast/Slow, 20 entries) are the same recordings as the "Strings ..." presets with a different key range, and Violin = Fiddle (distance 0.03). So the honest number of **distinct timbres is roughly 150 to 160**, and the number of presets listed is 180 (272 with the expressive variants).
 - Verified playable per category (all 272 melodic presets): Piano: 14; Percussion and mallets: 21; Organ: 24; Guitars and basses: 24; Strings: 61; Voices: 6; Brass: 22; Winds: 32; Synthesizers and pads: 48; World: 11; Effects: 8.
+- **Counting note (2026-12-04, v2.0.0):** the numbers above are for the built-in bank alone (MuseScore_General: 309 presets, 37 drum kits, 272 melodic, 180 different). The later "274 of 274 playable" result (2026-11-28 regression) counts every melodic instrument the app lists: the 272 built-in melodic presets plus the 2 bundled extra pianos (Warm Upright, Historic Player Piano) = 274 entries, 182 different presets. The same session fixed the Hawaiian Guitar clipping (start volume CC7 60), so 271 of 272 above became 272 of 272. User-imported SoundFonts are not included in either count.
 - Average time to render the test phrase (about 13 s of audio, three renders per instrument): 539 ms.
 
 ### How each instrument was tested
@@ -202,6 +203,8 @@ Musica-Lab Desktop can import your own `.sf2`/`.sf3` files (Instruments workspac
 - **Custom SoundFont import (desktop only, 2026-11-25): implemented.** Details in "Custom SoundFonts" below.
 
 ## Known limits
+
+- **Keys outside an instrument's samples (2026-12-04, v2.0.0):** a bank has samples only for part of the 128 keys (Grand Piano and Mellow Grand: keys 12-108; Warm Upright (Kawai): 21-108; Flute: all 128). Since v2.0.0 every other key is played from the nearest sampled key 1-3 octaves towards the middle, tuned back to its true pitch, in live playing, Studio playback and both video exports alike (same code, `packages/instruments/src/range.ts`). The recorded MIDI notes are never changed. Measured: on those four instruments every key 0-127 sounds in the right octave (`packages/instruments/tests/offline-range.test.ts`). A key with no sample within 3 octaves stays silent; `SoundfontEngine.sampledKeys()` reports coverage. Very high fallback keys (2-3 octaves up) can sound brighter or slightly aliased because the sample is played much faster.
 
 - The first playback of a project downloads/loads the 38 MB bank (about 4-7 s here) and renders the whole piece (about 40 times faster than real time on the Pentium G3240); later plays reuse the render until notes, tempo or instruments change. A 20-minute piece renders in about 30 s.
 - Live monitoring needs the sampled bank loaded (about 38 MB, loaded on first use); until it is ready the basic tone is heard. Live latency on a Pentium G3240 is not measured with a physical keyboard.

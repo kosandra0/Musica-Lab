@@ -69,4 +69,4 @@ Video export runs the user's own local `ffmpeg` (a development build found on PA
 
 ## User-supplied sound banks
 
-Importing a user's own SF2 files (desktop only) is **not implemented**. When it is, user files stay on the user's machine and are never redistributed by Musica-Lab.
+Musica-Lab Desktop can import a user's own `.sf2`/`.sf3` files (implemented 2026-11-25; details in `INSTRUMENT_LIBRARY.md`, "Custom SoundFonts"). The web edition cannot. An imported bank is copied into the user's own app-data folder, stays on that machine, and is never uploaded, bundled or redistributed by Musica-Lab; its licence is the user's responsibility and is not covered by this file. *(Corrected 2026-12-04: this section previously said the import was "not implemented".)*

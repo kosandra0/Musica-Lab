@@ -35,6 +35,17 @@ describe('live keyboard latency', () => {
     for (let i = 0; i < 400; i++) t.block();
     expect(t.core.warming).toBeLessThan(all);
   }, 60000);
+  it('leaves unpacking to the background worker once its samples arrive (no unpacking on the audio thread any more)', async () => {
+    const t = await started();
+    expect(t.core.warming).toBeGreaterThan(0);
+    await t.core.handle({ type: 'samples', list: [] });
+    expect(t.core.warming).toBe(0);
+    for (let i = 0; i < 800; i++) t.block(); // idle for 2 s: nothing is unpacked here
+    expect(t.core.warming).toBe(0);
+    void t.core.handle({ type: 'event', ev: { k: 'on', ch: 0, a: 60, b: 100 } });
+    let peak = 0; for (let i = 0; i < 20; i++) peak = Math.max(peak, t.block());
+    expect(peak).toBeGreaterThan(0.003); // still plays
+  }, 60000);
   it('stops cleanly and reports a damaged bank', async () => {
     const t = await started();
     await t.core.handle({ type: 'stop' });
