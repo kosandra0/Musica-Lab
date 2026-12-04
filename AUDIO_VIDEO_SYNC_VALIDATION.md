@@ -48,3 +48,12 @@ Live pause / seek / repeated playback against the 3D and 2D pictures was verifie
 | 2D SUSTAIN badge vs branding | Badge position now depends on the branding rectangles (`sustainBadgeY`), which the preview and the exporter compute with the same `buildOverlay` at the same size; frame timing and frame count are unchanged. |
 | Not re-run on 2026-12-04 | The long 2D/3D desktop export suites and the 20-minute sync runs (last passed 2026-11-28: 11/11 desktop-export, long instrument 2/2). The change affects only which synthesizer channel plays an out-of-range key; in-range notes render bit-identically to before (existing engine tests). |
 
+
+## 2026-12-04 additions (v2.0.1 / v2.1.0)
+
+| Change / test | Result |
+|---|---|
+| Real desktop export with out-of-range notes (validation build of 2.0.1, real Open dialog and Video Renderer, Grand Piano; 21-note fixture with keys 0, 2, 3, 9, 12, 21, 60, 64, 108, 110, 115, 118 in a pedalled chord, 120, 125 and 127; 1280x720 at 30 FPS) | 2D and 3D: H.264 300 frames, AAC 48 kHz stereo, both streams start at 0.000 s and last 10.000 s (last note-off 9.0 s + 1 s tail). Decoded audio against the offline reference render: lag 0 samples, correlation 0.9998; every out-of-range key audible and matching the reference (per-note correlation 0.983 to 1.000). Other instruments were not exported in the real app (Node tests only); pixel-probe key timing was not run for this fixture. |
+| App master volume (listening level, new in 2.0.1) | Exported audio is unchanged by it: the same project rendered in the real app at 100 % and at 25 % muted gave identical decoded PCM (SHA-256 equal). Unit test: the sampled-instrument WAV sent to FFmpeg is byte-identical at 10 %, 100 %, 200 % and muted. |
+| Regular sync tests (`sync.test.ts`, `sync2d.test.ts`, 30/60/90 FPS with FFprobe) | Passed in the serial full run on 2026-12-04 (353 passed, 0 failed, 7 skipped opt-in suites). |
+| Not re-run on 2026-12-04 | The 4 `desktop-export*.validate` suites and the 10/20-minute long sync runs. |

@@ -52,6 +52,7 @@ Score symbols are outlines from **Bravura** (SIL Open Font License 1.1). Copyrig
 | three (Three.js) | 0.187.0 | MIT |
 | react, react-dom | 19.3.1 | MIT |
 | Tauri 2 (desktop shell, Rust crates `tauri`, `serde`, `serde_json`) | 2.x | Apache-2.0 OR MIT |
+| `windows-sys` (Rust bindings to Windows APIs, used for "Show in folder") | 0.61 | MIT OR Apache-2.0 |
 
 ## Development tools (not shipped)
 

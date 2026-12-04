@@ -91,6 +91,13 @@ export class LiveSynth {
   private router: RangeRouter;
   setProgram(channel: number, bank: number, lsb: number, program: number): void { this.router.program(channel, bank, lsb, program); }
   private cap = 256;
+  /** sounds faded out early to make room for new keys (diagnostics) */
+  stolen = 0;
+  /** Diagnostics snapshot (cheap: one pass over the voice list). Not for every audio block. */
+  diagnostics(): { voices: number; cap: number; stolen: number; remapped: number; unplayable: number } {
+    let n = 0; for (const v of this.core.voices) if (v.isActive) n++;
+    return { voices: n, cap: this.cap, stolen: this.stolen, remapped: this.router.remapped, unplayable: this.router.unplayable };
+  }
   private get core(): { voices: Voice[]; currentTime: number } { return this.synth as unknown as { voices: Voice[]; currentTime: number }; }
   /** Starts a short fade-out of one voice (FADE_TC), instead of letting it be cut off mid-wave. */
   private fade(v: Voice): void { v.overrideReleaseVolEnv = FADE_TC; v.isInRelease = false; v.releaseVoice(this.core.currentTime, 0); }
@@ -111,7 +118,7 @@ export class LiveSynth {
       let oldest: Voice | null = null;
       for (let i = 0; i < cap; i++) { const v = vs[i]!; if (v.isActive && v.overrideReleaseVolEnv !== FADE_TC && (!oldest || v.startTime < oldest.startTime)) oldest = v; }
       if (!oldest) return;
-      this.fade(oldest);
+      this.fade(oldest); this.stolen++;
     }
   }
   noteOn(ch: number, pitch: number, vel: number): void {

@@ -2017,7 +2017,7 @@ dependencies = [
 
 [[package]]
 name = "musica-lab-desktop"
-version = "2.0.0"
+version = "2.1.0"
 dependencies = [
  "rfd",
  "serde",
@@ -2025,6 +2025,7 @@ dependencies = [
  "sha2 0.10.9",
  "tauri",
  "tauri-build",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

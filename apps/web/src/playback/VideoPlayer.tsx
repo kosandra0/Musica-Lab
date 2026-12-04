@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button, Segmented } from '../ui/kit';
 import { isDesktop } from '../state/settings';
+import { useStudio } from '../state/studio';
+import { mediaElementVolume } from '../monitor';
 import { externalPlayerWarning, PlaybackGuard } from './guard';
 import { cancelCopy, closeVideo, openBrowserFile, pickVideo, playCopy, startCopy, usePlayback } from './store';
 
@@ -14,6 +16,9 @@ function Screen({ url }: { url: string }) {
   const [note, setNote] = useState('');
   const [phase, setPhase] = useState('Loading…');
   const [stats, setStats] = useState<Stats>({ shown: 0, dropped: 0, worstAheadSec: 0, holds: 0 });
+  const app = useStudio().appVolume;
+  // App Master Volume applies to this player too (a media element cannot go above 100 %)
+  useEffect(() => { const v = ref.current; if (v) { const m = mediaElementVolume(app); v.volume = m.volume; v.muted = m.muted; } }, [app, url]);
 
   useEffect(() => {
     const v = ref.current as FrameVideo;

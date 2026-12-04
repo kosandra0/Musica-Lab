@@ -119,9 +119,12 @@ export async function startExport2D(req: ExportRequest): Promise<void> {
   }
 }
 
+/** Shows a finished video in File Explorer with the file selected (desktop). Rejects with a readable message, e.g. when the file was moved. */
 export async function revealExport(path: string): Promise<void> {
   const invoke = tauriInvoke();
-  if (invoke) await invoke('reveal_export', { path });
+  if (!invoke) throw new Error('Showing a file in its folder is only available in Musica-Lab Desktop. In the browser, open your Downloads folder.');
+  try { await invoke('reveal_export', { path }); }
+  catch (e) { throw new Error(typeof e === 'string' ? e : e instanceof Error ? e.message : String(e)); }
 }
 
 /** Job plumbing shared with the 3D exporter (video3d.ts). Additive: the 2D exporter above is unchanged. */

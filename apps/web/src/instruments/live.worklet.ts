@@ -16,7 +16,7 @@ class LiveSynthProcessor extends AudioWorkletProcessor {
       catch (e) { this.broken = true; l.fill(0); r.fill(0); this.port.postMessage({ type: 'error', message: e instanceof Error ? e.message : String(e) }); }
     }
     for (let i = 0; i < l.length; i++) { const a = Math.abs(l[i]!); if (a > this.peak) this.peak = a; }
-    if (++this.quanta % 16 === 0) { this.port.postMessage({ type: 'level', peak: this.peak }); this.peak = 0; }
+    if (++this.quanta % 16 === 0) { this.port.postMessage({ type: 'level', peak: this.peak, diag: this.core.diagnostics(), blocks: this.quanta }); this.peak = 0; }
     return true;
   }
 }

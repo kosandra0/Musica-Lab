@@ -44,6 +44,9 @@ export function Renderer({ go }: { go: (w: Workspace) => void }) {
   const [q3d, setQ3d] = useState<Quality>('balanced');
   const [shadows, setShadows] = useState<ShadowQuality>('off');
   const [name, setName] = useState(s.title);
+  /** what went wrong with Show in folder for the finished job (cleared when the job changes) */
+  const [revealProblem, setRevealProblem] = useState('');
+  useEffect(() => setRevealProblem(''), [job.path]);
   const [ff, setFf] = useState<{ available: boolean; version: string | null } | null | 'checking'>('checking');
   useEffect(() => { void ffmpegStatus().then(setFf); }, []);
   useEffect(() => { if (!jobRunning()) setName(s.title); }, [s.title]);
@@ -177,12 +180,13 @@ export function Renderer({ go }: { go: (w: Workspace) => void }) {
             )}
             {job.message && <p className={job.stage === 'error' ? 'warn-text' : 'muted'} style={{ color: job.stage === 'error' ? 'var(--danger)' : undefined }}>{job.message}</p>}
             {job.stage === 'done' && job.path && <div className="muted" style={{ wordBreak: 'break-all' }}>Saved: {job.path}</div>}
+            {job.stage === 'done' && revealProblem && <div className="chip warn" role="alert">{revealProblem}</div>}
           </div>
         )}
         <div className="row">
           {!running ? <Button variant="primary" icon="video" disabled={!!reason} title={reason || 'Export the current project as MP4'} onClick={begin}>Render video</Button>
             : <Button variant="danger" onClick={() => cancelExport()}>Cancel render</Button>}
-          {job.stage === 'done' && job.path && <Button onClick={() => void revealExport(job.path!)}>Show in folder</Button>}
+          {job.stage === 'done' && job.path && <Button title={`Open the folder of ${job.path} in File Explorer, with the video selected`} onClick={() => { setRevealProblem(''); revealExport(job.path!).catch((e: unknown) => setRevealProblem(e instanceof Error ? e.message : String(e))); }}>Show in folder</Button>}
           {job.stage === 'done' && job.path && <Button onClick={() => void openExport(job.path!)}>Play in Musica-Lab</Button>}
           {(job.stage === 'done' || job.stage === 'error' || job.stage === 'cancelled') && <Button variant="ghost" onClick={() => dismissJob()}>Dismiss</Button>}
           {reason && !running && <span className="dim" style={{ fontSize: '0.86em' }}>{reason}</span>}

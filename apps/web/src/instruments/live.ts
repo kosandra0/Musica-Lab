@@ -1,6 +1,6 @@
 import { findInstrument, AUTO_INSTRUMENT_ID, BASIC_VOICE_ID } from '@musica-lab/instruments';
 import { instrumentHost } from './host';
-import type { LiveEvent, LiveMsg, LiveReply } from './liveCore';
+import type { LiveDiagnostics, LiveEvent, LiveMsg, LiveReply } from './liveCore';
 import type { DecodeReply } from './liveDecode.worker';
 import workletUrl from './live.worklet.ts?worker&url';
 
@@ -14,7 +14,7 @@ export class LiveMonitor {
   private ready = false;
   private sig = '';
   /** latest meter values from the worklet (for tests and diagnostics) */
-  stats = { peak: 0, lastPeakAt: 0 };
+  stats: { peak: number; lastPeakAt: number; diag?: LiveDiagnostics; blocks?: number } = { peak: 0, lastPeakAt: 0 };
   private analyser: AnalyserNode | null = null;
   constructor(private readonly context: () => AudioContext, private readonly output?: () => AudioNode) {}
   get active(): boolean { return this.ready; }
@@ -44,8 +44,8 @@ export class LiveMonitor {
       await ctx.audioWorklet.addModule(workletUrl);
       this.node = new AudioWorkletNode(ctx, 'live-synth', { numberOfInputs: 0, outputChannelCount: [2] });
       this.node.port.onmessage = e => {
-        const d = e.data as LiveReply | { type: 'level'; peak: number };
-        if (d.type === 'level') this.stats = { peak: d.peak, lastPeakAt: d.peak > 0.001 ? performance.now() : this.stats.lastPeakAt };
+        const d = e.data as LiveReply | { type: 'level'; peak: number; diag?: LiveDiagnostics; blocks?: number };
+        if (d.type === 'level') this.stats = { peak: d.peak, lastPeakAt: d.peak > 0.001 ? performance.now() : this.stats.lastPeakAt, diag: d.diag, blocks: d.blocks };
         else if (this.reply) this.reply(d); else if (d.type === 'error') { this.ready = false; this.sig = ''; }
       };
       this.node.connect(this.output?.() ?? ctx.destination);

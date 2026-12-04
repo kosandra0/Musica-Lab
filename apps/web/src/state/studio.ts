@@ -1,3 +1,4 @@
+import { clampLevel, loadAppVolume, monitorGain, saveAppVolume, type AppVolume } from '../monitor';
 import { useSyncExternalStore } from 'react';
 import {
   DEFAULT_METRONOME, EditHistory, MidiParseError, MusicalTimeline, ProjectParseError, createProject, notesToEvents, pairNotes, parseMidi, parseProject, quantizeNotes, evenVelocities, serializeProject, writeMidi,
@@ -116,6 +117,12 @@ export class Studio {
   }
   /** Master volume (0..1.5) of Studio playback, live keys and the sound of exported videos. */
   volume: number = ((): number => { try { const t = localStorage.getItem('musica-lab.volume'), v = Number(t); return t !== null && v >= 0 && v <= 1.5 ? v : 1; } catch { return 1; } })();
+  /** App Master Volume: listening level on this computer only (see monitor.ts). Kept in this device's settings, never in a project. */
+  appVolume: AppVolume = loadAppVolume();
+  setAppVolume(v: Partial<AppVolume>): void {
+    this.appVolume = { level: clampLevel(v.level ?? this.appVolume.level), muted: v.muted ?? this.appVolume.muted };
+    this.synth.setMonitorGain(monitorGain(this.appVolume)); saveAppVolume(this.appVolume); this.emit();
+  }
   setVolume(v: number): void { this.volume = Math.min(1.5, Math.max(0, v)); this.synth.setVolume(this.volume); try { localStorage.setItem('musica-lab.volume', String(this.volume)); } catch { /* not remembered */ } this.emit(); }
   private audioToken = 0;
 
@@ -168,7 +175,7 @@ export class Studio {
   recoverable: RecoveryRecord | null = null;
   private fileHandle: FsHandle | null = null;
   private projectExtra: Record<string, unknown> = {};
-  private clicker = new Clicker(() => this.synth.context());
+  private clicker = new Clicker(() => this.synth.context(), () => this.synth.monitor());
   private autosaver = new Autosaver(() => this.recoveryRecord(), indexedDbStore);
   get autosavedAt(): number | null { return this.autosaver.lastSavedAt; }
   get autosaveError(): string | null { return this.autosaver.lastError; }
@@ -253,7 +260,7 @@ export class Studio {
   closeDialog = (): void => { this.dialog = null; this.emit(); };
 
   // ----- playback (audio clock) -----
-  synth = ((): BasicSynth => { const y = new BasicSynth(); try { const t = localStorage.getItem('musica-lab.volume'); if (t !== null) y.setVolume(Number(t)); } catch { /* default volume */ } return y; })();
+  synth = ((): BasicSynth => { const y = new BasicSynth(); try { const t = localStorage.getItem('musica-lab.volume'); if (t !== null) y.setVolume(Number(t)); } catch { /* default volume */ } y.setMonitorGain(monitorGain(loadAppVolume())); return y; })();
   playState: PlayState = 'stopped';
   private pausedAt = 0;
   /** Current position in seconds: from the audio clock while playing, else the paused/seek position. */
@@ -480,7 +487,7 @@ export class Studio {
   toProject(): ProjectFile {
     const st = getSettings();
     return createProject({
-      app: { name: 'Musica-Lab', edition: isDesktop() ? 'desktop' : 'web', version: '2.0.0' }, title: this.title, ppq: this.timeline.ppq,
+      app: { name: 'Musica-Lab', edition: isDesktop() ? 'desktop' : 'web', version: '2.1.0' }, title: this.title, ppq: this.timeline.ppq,
       tempos: this.timeline.tempos.map(t => ({ tick: t.tick, uspq: t.uspq })), timeSigs: this.timeline.timeSigs.map(t => ({ tick: t.tick, num: t.num, den: t.den })),
       notes: this.notes.map(n => ({ ...n })), controllers: this.cc.map(e => ({ ...e })),
       tracks: this.channels.map(ch => ({ channel: ch, muted: this.muted.has(ch), instrument: { id: this.instrumentFor(ch) } })),

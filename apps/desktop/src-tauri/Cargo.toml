@@ -1,6 +1,6 @@
 [package]
 name = "musica-lab-desktop"
-version = "2.0.0"
+version = "2.1.0"
 description = "Musica-Lab desktop (Windows)"
 edition = "2021"
 
@@ -17,6 +17,10 @@ sha2 = "0.10"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 rfd = "0.17"
+
+[target.'cfg(windows)'.dependencies]
+# Only for "Show in folder": SHOpenFolderAndSelectItems (already in the dependency tree through Tauri).
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Com", "Win32_UI_Shell", "Win32_UI_Shell_Common"] }
 
 [profile.release]
 opt-level = "s"

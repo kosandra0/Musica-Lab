@@ -10,7 +10,7 @@ export interface ClickOptions { volume: number; accentFirstBeat: boolean }
 export class Clicker {
   private timer: ReturnType<typeof setInterval> | null = null;
   private live = new Set<OscillatorNode>();
-  constructor(private readonly context: () => AudioContext) {}
+  constructor(private readonly context: () => AudioContext, private readonly out?: () => AudioNode) {}
 
   /** One click at audio time `when`. Accent = higher pitch. */
   click(when: number, accent: boolean, volume: number): void {
@@ -22,7 +22,7 @@ export class Clicker {
     gain.gain.setValueAtTime(0.0001, when);
     gain.gain.exponentialRampToValueAtTime(peak, when + 0.002);
     gain.gain.exponentialRampToValueAtTime(0.0001, when + 0.05);
-    osc.connect(gain).connect(ctx.destination);
+    osc.connect(gain).connect(this.out?.() ?? ctx.destination); // the app's listening volume, not the project volume
     osc.start(when); osc.stop(when + 0.07);
     this.live.add(osc);
     osc.onended = () => { this.live.delete(osc); osc.disconnect(); gain.disconnect(); };

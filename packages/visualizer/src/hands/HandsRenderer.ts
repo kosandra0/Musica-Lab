@@ -25,7 +25,7 @@ export class HandsRenderer {
   private rim = { color: '#000000', strength: 0 };
   private geos: THREE.BufferGeometry[] = [];
   private hands: Record<'left' | 'right', HandMeshes>;
-  private tmpA = new THREE.Vector3(); private tmpB = new THREE.Vector3(); private tmpQ = new THREE.Quaternion(); private tmpD = new THREE.Vector3();
+  private tmpA = new THREE.Vector3(); private tmpB = new THREE.Vector3(); private tmpQ = new THREE.Quaternion(); private tmpD = new THREE.Vector3(); private tmpF = new THREE.Vector3(); private tmpR = new THREE.Vector3();
   private shadows = false;
   private disposed = false;
   readonly group = new THREE.Group();
@@ -105,7 +105,7 @@ export class HandsRenderer {
     h.root.visible = pose.shown;
     if (!pose.shown) return;
     const { wrist, yaw, side } = pose.frame, s = side === 'right' ? 1 : -1, sc = scale;
-    const F = new THREE.Vector3(Math.sin(yaw), 0, -Math.cos(yaw)), R = new THREE.Vector3(Math.cos(yaw), 0, Math.sin(yaw));
+    const F = this.tmpF.set(Math.sin(yaw), 0, -Math.cos(yaw)), R = this.tmpR.set(Math.cos(yaw), 0, Math.sin(yaw)); // reused: no allocation per frame
     const at = (lx: number, fwd: number, y: number): Vec3 => ({ x: wrist.x + R.x * lx * s * sc + F.x * fwd * sc, y: wrist.y + y * sc, z: wrist.z + R.z * lx * s * sc + F.z * fwd * sc });
     // palm: a flattened ellipsoid between the wrist and the knuckle row, thicker on the thumb side
     const pc = at(0, PALM.length * 0.5, 0.2);

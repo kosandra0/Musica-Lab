@@ -120,10 +120,8 @@ fn known(path: &str) -> Result<PathBuf, String> {
 }
 #[tauri::command]
 pub fn history_reveal(path: String) -> Result<(), String> {
-    use std::os::windows::process::CommandExt;
     let p = known(&path)?;
-    Command::new("explorer.exe").raw_arg(format!("/select,\"{}\"", p.display())).spawn().map_err(|e| e.to_string())?;
-    Ok(())
+    crate::reveal::reveal_file(&p)
 }
 /// Plays a listed video in the default video player.
 #[tauri::command]

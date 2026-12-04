@@ -10,6 +10,7 @@ export type LiveMsg =
   /** samples unpacked by a background worker (see liveDecode.worker.ts) */
   | { type: 'samples'; list: DecodedSample[] }
   | { type: 'stop' };
+export interface LiveDiagnostics { voices: number; cap: number; stolen: number; remapped: number; unplayable: number; warming: number; ready: boolean }
 export type LiveReply = { type: 'ready' } | { type: 'error'; message: string };
 /**
  * Most voices sounding at once while playing live (a piano key uses up to 4). With samples unpacked off the audio thread, 128 voices took
@@ -33,6 +34,8 @@ export class LiveCore {
   constructor(private readonly sampleRate: number, private readonly post: (m: LiveReply) => void) {}
   /** samples still to be unpacked in the background */
   get warming(): number { return this.jobs.length; }
+  /** Live engine counters for the diagnostics panel (sent with the level meter, about every 43 ms). */
+  diagnostics(): LiveDiagnostics { return { ...(this.synth?.diagnostics() ?? { voices: 0, cap: LIVE_VOICES, stolen: 0, remapped: 0, unplayable: 0 }), warming: this.jobs.length, ready: !!this.synth }; }
 
   handle(m: LiveMsg): Promise<void> {
     if (m.type === 'event') { this.event(m.ev); return this.queue; }

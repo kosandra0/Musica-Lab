@@ -1,4 +1,5 @@
 import { MusicalTimeline, renderAudio, type NoteEvent } from '@musica-lab/core';
+import { APP_VOLUME_MAX, limiterCurve } from './monitor';
 
 /**
  * Playback and live-preview tones. The built-in voice is an honest placeholder, NOT a realistic instrument.
@@ -16,9 +17,31 @@ export class BasicSynth {
   context(): AudioContext { return (this.ctx ??= new AudioContext()); }
   private master: GainNode | null = null;
   private level = 1;
-  /** Everything the app plays goes through this one volume control. */
-  output(): GainNode { if (!this.master) { this.master = this.context().createGain(); this.master.gain.value = this.level; this.master.connect(this.context().destination); } return this.master; }
+  /** Project volume (also written into exported videos). Everything the project plays goes through it, then through monitor(). */
+  output(): GainNode { if (!this.master) { this.master = this.context().createGain(); this.master.gain.value = this.level; this.master.connect(this.monitor()); } return this.master; }
   setVolume(v: number): void { this.level = Number.isFinite(v) ? Math.min(1.5, Math.max(0, v)) : 1; if (this.master) this.master.gain.setTargetAtTime(this.level, this.context().currentTime, 0.02); }
+  /**
+   * App Master Volume (listening only, see monitor.ts): app volume -> soft limiter -> speakers. Sounds that are not part of the project
+   * (the metronome) connect here directly. Offline renders never pass through this.
+   */
+  private monitorIn: GainNode | null = null;
+  private monitorLevel = 1;
+  monitor(): GainNode {
+    if (!this.monitorIn) {
+      const ctx = this.context(), g = ctx.createGain(), shaper = ctx.createWaveShaper();
+      g.gain.value = this.monitorLevel / APP_VOLUME_MAX; // the limiter curve takes the signal divided by APP_VOLUME_MAX
+      shaper.curve = limiterCurve(); shaper.oversample = 'none';
+      g.connect(shaper).connect(ctx.destination);
+      this.monitorIn = g;
+    }
+    return this.monitorIn;
+  }
+  /** Sets the listening level smoothly (about 30 ms) so dragging the slider does not click. */
+  setMonitorGain(gain: number): void {
+    this.monitorLevel = Math.min(APP_VOLUME_MAX, Math.max(0, Number.isFinite(gain) ? gain : 1));
+    if (this.monitorIn && this.ctx) this.monitorIn.gain.setTargetAtTime(this.monitorLevel / APP_VOLUME_MAX, this.ctx.currentTime, 0.01);
+  }
+  get monitorGainValue(): number { return this.monitorLevel; }
   get sampleRate(): number { return this.ctx?.sampleRate ?? 48000; }
   /** Audio-clock time at which the current playback's `startSec` sounds (for scheduling the metronome on the same clock). */
   get clockOrigin(): number { return this.startCtxTime; }

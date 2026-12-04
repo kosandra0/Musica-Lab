@@ -4,6 +4,16 @@
  */
 export interface Release { date: string; version: string; title: string; changes: string[] }
 export const RELEASES: Release[] = [
+  { date: '2026-12-04', version: '2.1.0', title: 'Reliable Show in folder, diagnostics and safer projects', changes: [
+    'Show in folder now asks Windows directly to open the folder and select the video, which is more reliable than before.',
+    'Projects saved by earlier versions (1.0.0 to 2.0.1) were checked to open and save back without losing anything.',
+    'Smoother 3D hands: less work for the computer on every frame.',
+  ] },
+  { date: '2026-12-04', version: '2.0.1', title: 'App volume and Show in folder', changes: [
+    'Settings, Audio: a new App master volume (0 to 200 %, with Mute and Reset) sets how loud Musica-Lab sounds on this computer. It never changes your recordings, projects, MIDI files or exported videos.',
+    'Fixed: Show in folder after rendering a video opened Documents when the folder name had spaces or a comma. It now opens the video\'s own folder with the video selected, and says so plainly if the file was moved or deleted.',
+    'Settings, Audio: optional audio diagnostics (voices, early fades, out-of-range keys, background unpacking, latency).',
+  ] },
   { date: '2026-12-04', version: '2.0.0', title: 'Every key sounds everywhere, steadier live sound', changes: [
     'Notes above C8 or below C0 (from transpose, octave shift or an imported file) now sound at their true pitch in Studio playback and in exported 2D and 3D videos too, not only when playing live. Your recorded notes are not changed.',
     'Fixed: a very high or very low key struck again while it was still sounding could keep ringing after you let go.',

@@ -3,6 +3,7 @@ mod shell;
 mod folders;
 mod logo;
 mod history;
+mod reveal;
 mod playback;
 mod soundbanks;
 use serde::{Deserialize, Serialize};
@@ -675,6 +676,7 @@ fn render_finish(state: State<RenderState>, mode: Option<String>) -> Result<Fini
     let published = publish_without_overwrite(&job.tmp_video, &job.final_path).map_err(|e| { let _ = fs::remove_file(&job.tmp_video); tidy_partial(&job.tmp_video); format!("Could not save the video: {e}") })?;
     tidy_partial(&job.tmp_video);
     history::record(&published, Some(match mode.as_deref() { Some("2d") => "video2d", Some("3d") => "video3d", _ => "video" }));
+    reveal::remember_export(&published);
     Ok(Finished { path: published.to_string_lossy().into_owned(), frames, write_ms })
 }
 
@@ -693,16 +695,16 @@ fn open_sound_settings() -> Result<(), String> {
     Ok(())
 }
 
-/// Shows a finished export in Explorer. Only files inside Videos\Musica-Lab are accepted.
+/// Shows a finished export in Explorer with the file selected. Accepts a video this app rendered (wherever it was saved) or one inside the
+/// current video folder; a moved or deleted file is reported, never replaced by another folder.
 #[tauri::command]
 fn reveal_export(app: AppHandle, path: String) -> Result<(), String> {
-    let dir = output_dir(&app)?;
     let p = PathBuf::from(&path);
-    let canon = p.canonicalize().map_err(|_| "That file no longer exists.".to_string())?;
-    let canon_dir = dir.canonicalize().map_err(|e| e.to_string())?;
-    if !canon.starts_with(&canon_dir) || canon.extension().and_then(|e| e.to_str()) != Some("mp4") { return Err("Only exported videos can be shown.".into()); }
-    Command::new("explorer.exe").arg(format!("/select,{}", canon.display())).spawn().map_err(|e| e.to_string())?;
-    Ok(())
+    if p.extension().and_then(|e| e.to_str()).map(|e| e.eq_ignore_ascii_case("mp4")) != Some(true) { return Err("Only exported videos can be shown.".into()); }
+    if !p.is_file() { return reveal::reveal_file(&p); } // the honest "no longer at ..." message
+    let inside_output = match (p.canonicalize(), output_dir(&app).and_then(|d| d.canonicalize().map_err(|e| e.to_string()))) { (Ok(c), Ok(d)) => c.starts_with(d), _ => false };
+    if !reveal::is_finished_export(&p) && !inside_output { return Err("Only videos exported by Musica-Lab can be shown.".into()); }
+    reveal::reveal_file(&p)
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
