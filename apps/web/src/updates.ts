@@ -4,6 +4,12 @@
  */
 export interface Release { date: string; version: string; title: string; changes: string[] }
 export const RELEASES: Release[] = [
+  { date: '2026-12-05', version: '2.2.0', title: 'Realistic 3D piano and hands', changes: [
+    'The 3D view now shows a modelled piano and two realistic, fully jointed hands that play the notes (on by default; you can turn them off).',
+    'Choose the keyboard size (44, 61, 76, 88 or 102 keys, or your own range), the piano case, key finishes, note style, lighting, camera angle, skin tone and sleeves.',
+    'Five new 3D themes and new camera views; Ultra rendering quality.',
+    'Video export: 24, 48 and 120 FPS added, 4K and custom sizes; a 3D video uses exactly the look you set and will not start until the piano and hand models are loaded.',
+  ] },
   { date: '2026-12-04', version: '2.1.0', title: 'Reliable Show in folder, diagnostics and safer projects', changes: [
     'Show in folder now asks Windows directly to open the folder and select the video, which is more reliable than before.',
     'Projects saved by earlier versions (1.0.0 to 2.0.1) were checked to open and save back without losing anything.',

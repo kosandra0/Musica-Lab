@@ -18,6 +18,9 @@ describe('hand appearance presets and configuration', () => {
     expect(normalizeHands(undefined)).toEqual(DEFAULT_HANDS);
     const n = normalizeHands({ enabled: true, preset: 'nope', scale: 9, splitPitch: 5, overrides: { opacity: 0.5 } });
     expect(n.enabled).toBe(true); expect(n.preset).toBe('natural'); expect(n.scale).toBe(1.3); expect(n.splitPitch).toBe(36); expect(n.overrides.opacity).toBe(0.5);
-    expect(DEFAULT_HANDS.enabled).toBe(false);                         // hands are off until the user turns them on
+    expect(DEFAULT_HANDS.enabled).toBe(true);                          // realistic hands are on by default (2026-12-05)
+    expect(normalizeHands({ enabled: false }).enabled).toBe(false);    // a stored 'off' is respected
+    const m = normalizeHands({ lift: 9, smooth: 0, sleeve: 'bogus' as 'dark', sleeveColor: 'red' } as Parameters<typeof normalizeHands>[0]);
+    expect(m.lift).toBe(1.5); expect(m.smooth).toBe(0.6); expect(m.sleeve).toBe('dark'); expect(m.sleeveColor).toBe('#22252c');
   });
 });

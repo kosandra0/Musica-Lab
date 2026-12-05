@@ -496,10 +496,7 @@ fn render_begin(app: AppHandle, state: State<RenderState>, args: BeginArgs) -> R
     if stale { if let Some(old) = guard.take() { abort_job(old); } }
     if guard.is_some() { return Err("A render is already running. Cancel it or wait for it to finish.".into()); }
     if playback::copy_running() { return Err("A playback copy is being made. Wait for it or cancel it before rendering (one heavy video job at a time).".into()); }
-    if !matches!(args.fps, 30 | 60 | 90) { return Err("Frame rate must be 30, 60 or 90.".into()); }
-    if args.width < 160 || args.width > 2560 || args.height < 90 || args.height > 1440 || args.width % 2 != 0 || args.height % 2 != 0 {
-        return Err("Width and height must be even numbers within 160x90 and 2560x1440.".into());
-    }
+    check_video_format(args.fps, args.width, args.height)?;
     if !(12..=30).contains(&args.crf) { return Err("Quality setting is out of range.".into()); }
     if !matches!(args.sample_rate, 44100 | 48000) { return Err("Sample rate must be 44100 or 48000.".into()); }
     let preset: &'static str = match args.preset.as_deref() {
@@ -734,4 +731,39 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![ffmpeg_status, app_info, render_begin, render_audio, render_audio_chunk, render_audio_finish, render_frame, render_finish, render_cancel, reveal_export, open_sound_settings, shell::set_app_icon, shell::launch_project, shell::set_unsaved, shell::close_prompt_shown, shell::close_now, folders::folders_get, folders::folder_pick, folders::folder_reset, folders::folder_open, logo::logo_convert, history::history_list, history::history_add_folder, history::history_remove_folder, history::history_reveal, history::history_play, history::history_pick, soundbanks::soundfont_pick, soundbanks::soundfont_read, soundbanks::soundfont_register, soundbanks::soundfont_library, soundbanks::soundfont_remove, files::file_pick_open, files::file_pick_save, files::file_read, files::file_write, files::file_write_bytes, playback::video_pick, playback::video_open_export, playback::playback_copy_start, playback::playback_copy_status, playback::playback_copy_cancel])
         .run(tauri::generate_context!())
         .expect("error while running Musica-Lab");
+}
+
+
+/// Frame rates the exporter accepts (24 film, 30, 48, 60, 90 and 120 FPS).
+pub const EXPORT_FPS: [u32; 6] = [24, 30, 48, 60, 90, 120];
+/// Largest export frame: 3840x2160 (4K UHD). The app also checks that the graphics card can draw the chosen size before a render starts.
+pub const EXPORT_MAX: (u32, u32) = (3840, 2160);
+
+/// Checks a requested export frame rate and size (even numbers for H.264 4:2:0, within 160x90 and 3840x2160).
+pub fn check_video_format(fps: u32, width: u32, height: u32) -> Result<(), String> {
+    if !EXPORT_FPS.contains(&fps) { return Err("Frame rate must be 24, 30, 48, 60, 90 or 120.".into()); }
+    if width < 160 || width > EXPORT_MAX.0 || height < 90 || height > EXPORT_MAX.1 || width % 2 != 0 || height % 2 != 0 {
+        return Err("Width and height must be even numbers within 160x90 and 3840x2160.".into());
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod video_format_tests {
+    use super::check_video_format;
+    #[test]
+    fn accepts_every_offered_frame_rate_and_rejects_others() {
+        for fps in [24, 30, 48, 60, 90, 120] { assert!(check_video_format(fps, 1280, 720).is_ok(), "{fps}"); }
+        for fps in [0, 25, 29, 50, 59, 100, 144, 240] { assert!(check_video_format(fps, 1280, 720).is_err(), "{fps}"); }
+    }
+    #[test]
+    fn sizes_up_to_4k_even_only() {
+        assert!(check_video_format(30, 3840, 2160).is_ok());
+        assert!(check_video_format(30, 2560, 1440).is_ok());
+        assert!(check_video_format(30, 160, 90).is_ok());
+        assert!(check_video_format(30, 3842, 2160).is_err());
+        assert!(check_video_format(30, 3840, 2162).is_err());
+        assert!(check_video_format(30, 1281, 720).is_err());
+        assert!(check_video_format(30, 158, 90).is_err());
+    }
 }

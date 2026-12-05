@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { GENERATED_THEMES, MORE_ACCENTS, installGeneratedThemes, swatchOf } from './themeLibrary';
-import { DEFAULT_SETTINGS, DEFAULT_2D, DEFAULT_HANDS, type HandsConfig, type VizSettings, type CameraPreset, type Quality, type Viz2DSettings, type Theme2D, type CameraMotion } from '@musica-lab/visualizer';
+import { DEFAULT_SETTINGS, DEFAULT_2D, DEFAULT_HANDS, DEFAULT_STYLE, normalizeStyle, type View3DStyle, type KeyboardPreset, type HandsConfig, type VizSettings, type CameraPreset, type Quality, type Viz2DSettings, type Theme2D, type CameraMotion } from '@musica-lab/visualizer';
 
 export type Theme = 'dark' | 'light' | 'system';
 export type Motion = 'standard' | 'reduced' | 'off';
@@ -38,7 +38,11 @@ export interface Settings {
   sidebarCollapsed: boolean;
   advanced: boolean;
   inspector: boolean;
-  viz: VizSettings & { themeId: string; customAccent: string; camera: CameraPreset; fov: number; quality: Quality; showKeyboard: boolean; cameraMotion: CameraMotion; hands: HandsConfig; camHeight: number; camDistance: number; lightLevel: number; glossyKeys: boolean; scoreSplit: number; scoreOpacity: number; scoreHighlight: boolean; scoreOnly: boolean };
+  viz: VizSettings & { themeId: string; customAccent: string; camera: CameraPreset; fov: number; quality: Quality; showKeyboard: boolean; cameraMotion: CameraMotion; hands: HandsConfig; camHeight: number; camDistance: number; lightLevel: number; glossyKeys: boolean; scoreSplit: number; scoreOpacity: number; scoreHighlight: boolean; scoreOnly: boolean;
+    /** 3D keyboard size and custom range; piano, note and lighting style; sideways camera angle (2026-12-05) */
+    keyboard: KeyboardPreset; keyLow: number; keyHigh: number; style3d: View3DStyle; camAngle: number;
+    /** 1 once the 'realistic hands on by default' switch has been applied to stored settings */
+    handsDefaultV: number };
   favourites: string[];
   /** Last selected visualizer mode: 2D Classic (default) or 3D Perspective. */
   vizMode: '2d' | '3d';
@@ -61,7 +65,7 @@ export const FONTS: Record<Settings['font'], { label: string; stack: string }> =
 export const DEFAULTS: Settings = {
   theme: 'dark', darkStyle: 'classic', lightStyle: 'linen', windowRadius: 12, appIcon: 'equalizer-5', radius: 12, font: 'system', fontScale: 1, accent: ACCENTS[0]!, glass: 0.62, blur: 14, motion: 'standard',
   sidebarCollapsed: false, advanced: false, inspector: true,
-  viz: { ...DEFAULT_SETTINGS, themeId: 'classical', customAccent: '#8fa8d8', camera: 'classic', fov: 42, quality: 'balanced', showKeyboard: true, cameraMotion: 'none', hands: { ...DEFAULT_HANDS }, camHeight: 1, camDistance: 1, lightLevel: 1, glossyKeys: false, scoreSplit: 0.4, scoreOpacity: 1, scoreHighlight: true, scoreOnly: false },
+  viz: { ...DEFAULT_SETTINGS, themeId: 'classical', customAccent: '#8fa8d8', camera: 'classic', fov: 42, quality: 'balanced', showKeyboard: true, cameraMotion: 'none', hands: { ...DEFAULT_HANDS }, camHeight: 1, camDistance: 1, lightLevel: 1, glossyKeys: false, scoreSplit: 0.4, scoreOpacity: 1, scoreHighlight: true, scoreOnly: false, keyboard: '88', keyLow: 21, keyHigh: 108, style3d: { ...DEFAULT_STYLE }, camAngle: 0, handsDefaultV: 1 },
   favourites: [],
   vizMode: '2d', viz2d: { ...DEFAULT_2D }, customThemes2d: [], defaultInstrument: 'sf-0-0-0', handsPreset: 'natural',
 };
@@ -73,11 +77,18 @@ const listeners = new Set<() => void>();
 function load(): Settings {
   try {
     const raw = localStorage.getItem(KEY);
-    if (raw) { const p = JSON.parse(raw) as Partial<Settings>; if (!DARK_STYLES.some(d => d.id === p.darkStyle)) p.darkStyle = 'classic'; if (!LIGHT_STYLES.some(d => d.id === p.lightStyle)) p.lightStyle = 'linen'; return { ...DEFAULTS, ...p, viz: { ...DEFAULTS.viz, ...(p.viz ?? {}) }, viz2d: { ...DEFAULT_2D, ...(p.viz2d ?? {}) }, customThemes2d: Array.isArray(p.customThemes2d) ? p.customThemes2d : [] }; }
+    if (raw) { const p = JSON.parse(raw) as Partial<Settings>; if (!DARK_STYLES.some(d => d.id === p.darkStyle)) p.darkStyle = 'classic'; if (!LIGHT_STYLES.some(d => d.id === p.lightStyle)) p.lightStyle = 'linen'; return { ...DEFAULTS, ...p, viz: migrateViz(p.viz), viz2d: { ...DEFAULT_2D, ...(p.viz2d ?? {}) }, customThemes2d: Array.isArray(p.customThemes2d) ? p.customThemes2d : [] }; }
   } catch { /* storage unavailable or corrupt: use defaults */ }
   return { ...DEFAULTS, viz: { ...DEFAULTS.viz }, viz2d: { ...DEFAULT_2D }, customThemes2d: [] };
 }
 
+/** Fills new 3D fields and, once, turns on the realistic hands (they were stored as off only because off was the old default). */
+export function migrateViz(raw: Partial<Settings['viz']> | undefined): Settings['viz'] {
+  const v: Settings['viz'] = { ...DEFAULTS.viz, ...(raw ?? {}) };
+  v.style3d = normalizeStyle(raw?.style3d);
+  if (!raw?.handsDefaultV) { v.hands = { ...DEFAULT_HANDS, ...(raw?.hands ?? {}), enabled: true }; v.handsDefaultV = 1; }
+  return v;
+}
 export function getSettings(): Settings { return state; }
 export const subscribeSettings = (f: () => void): (() => void) => { listeners.add(f); return () => { listeners.delete(f); }; };
 export function updateSettings(patch: Partial<Settings> | ((s: Settings) => Partial<Settings>)): void {

@@ -182,8 +182,9 @@ describe('timeline: tempo changes, seeking, pause/resume, determinism, drift', (
 
 describe('themes', () => {
   it('provides the requested themes with valid hex colours', () => {
-    expect(THEMES.map(t => t.id)).toEqual(['classical', 'minimal', 'glass', 'cinematic', 'wood', 'mono', 'concert-hall', 'midnight-glass', 'mahogany', 'polar-lights', 'ivory', 'concert-black', 'ivory-ebony', 'walnut-study', 'royal-navy', 'recital-burgundy', 'slate-modern', 'graphite-blue', 'teal-studio', 'indigo-night', 'carbon-lime', 'champagne', 'pearl-mist', 'plum-silk', 'sage-linen', 'pure-black', 'ink-and-sky', 'soft-grey', 'midnight-copper', 'smoked-jade', 'blueprint']);
+    expect(THEMES.map(t => t.id)).toEqual(['classical', 'minimal', 'glass', 'cinematic', 'wood', 'mono', 'concert-hall', 'midnight-glass', 'mahogany', 'polar-lights', 'ivory', 'concert-black', 'ivory-ebony', 'walnut-study', 'royal-navy', 'recital-burgundy', 'slate-modern', 'graphite-blue', 'teal-studio', 'indigo-night', 'carbon-lime', 'champagne', 'pearl-mist', 'plum-silk', 'sage-linen', 'pure-black', 'ink-and-sky', 'soft-grey', 'midnight-copper', 'smoked-jade', 'blueprint', 'velvet-gold', 'arctic-purple', 'midnight-studio', 'aurora-studio', 'warm-classical']);
     for (const t of THEMES) for (const [k, v] of Object.entries(t)) if (k !== 'id' && k !== 'name' && k !== 'look') expect(v).toMatch(/^#[0-9a-f]{6}$/i);
+    for (const t of THEMES) for (const k of ['rimColor'] as const) if (t.look?.[k]) expect(t.look[k]).toMatch(/^#[0-9a-f]{6}$/i);
   });
   it('colour helpers are pure and clamped', () => {
     expect(shade('#808080', 1)).toBe('#ffffff'); expect(shade('#808080', -1)).toBe('#000000');

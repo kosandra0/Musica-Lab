@@ -146,7 +146,7 @@ export function Settings() {
           {sec === 'about' && (
             <div className="card card-pad stack">
               <h2>About Musica-Lab</h2>
-              <div>Version 2.1.0 · {desktop ? 'Desktop edition (Windows)' : 'Web edition'}</div>
+              <div>Version 2.2.0 · {desktop ? 'Desktop edition (Windows)' : 'Web edition'}</div>
               <p className="muted">A local-first studio for recording and editing MIDI, reading notation and previewing performances.</p>
               <Switch label="Advanced mode" hint="Adds a Diagnostics box to the 3D Visualizer's side panel (notes on screen, draw calls, triangles, scene length). Does not change your project." checked={st.advanced} onChange={advanced => set({ advanced })} />
             </div>

@@ -1,4 +1,5 @@
-import { KEYBOARD_WIDTH, isBlackKey, keyGeometry } from '../layout';
+import { isBlackKey } from '../layout';
+import { keyGeomAny } from '../keyboardRange';
 import { PRESS_SEC, RELEASE_SEC } from '../state';
 import type { FingerAssignment, Hand } from './fingering';
 import { FINGER_RADIUS, NEUTRAL_X, REACH, solveFinger, v3, type FingerNo, type FingerSolution, type HandFrame, type Vec3 } from './kinematics';
@@ -61,7 +62,7 @@ export function buildHandsTimeline(assignments: readonly FingerAssignment[]): Ha
 export interface FingerPose { finger: FingerNo; pitch: number | null; pressing: boolean; depth: number; tip: Vec3; solution: FingerSolution }
 export interface HandPose { side: Hand; frame: HandFrame; fingers: FingerPose[]; forearmEnd: Vec3; shown: boolean }
 
-const keyX = (pitch: number): number => keyGeometry(pitch).centerX - KEYBOARD_WIDTH / 2;
+const keyX = (pitch: number): number => keyGeomAny(pitch).x; // any MIDI pitch (wider keyboards); equal to keyGeometry() inside A0..C8
 const surfaceY = (pitch: number, depth: number): number => isBlackKey(pitch) ? KEY_TOP.black - depth * KEY_TRAVEL.black : KEY_TOP.white - depth * KEY_TRAVEL.white;
 const keyZ = (pitch: number, finger: FingerNo): number => isBlackKey(pitch) ? STRIKE_Z.black : finger === 1 ? STRIKE_Z.thumbWhite : STRIKE_Z.white;
 const depthAt = (s: Seg, t: number): number => t < s.start ? 0 : t < s.end ? ease((t - s.start) / PRESS_SEC) : 1 - ease((t - s.end) / RELEASE_SEC);
@@ -82,7 +83,12 @@ interface Raw {
   p: number; arc: number; relax: number;
 }
 
-function rawState(list: Seg[], finger: FingerNo, t: number): Raw | null {
+/** How the hands move: `lift` scales how high fingers rise between notes (movement intensity), `smooth` scales how long they take to
+ * approach, leave and relax (smoothness). 1 and 1 are the original motion. */
+export interface MotionStyle { lift: number; smooth: number }
+export const DEFAULT_MOTION: MotionStyle = { lift: 1, smooth: 1 };
+
+function rawState(list: Seg[], finger: FingerNo, t: number, st: MotionStyle = DEFAULT_MOTION): Raw | null {
   if (!list.length) return null;
   const i = lastStartIdx(list, t), cur = i >= 0 ? list[i]! : null, nxt = list[i + 1] ?? null;
   const pad = padY(finger);
@@ -91,16 +97,16 @@ function rawState(list: Seg[], finger: FingerNo, t: number): Raw | null {
     return { pressing: true, pitch: cur.pitch, depth: d, key: k, start: null, target: null, p: 0, arc: 0, relax: 0 };
   }
   const vel01 = (nxt?.vel ?? cur?.vel ?? 64) / 127;
-  const approach = lerp(APPROACH_MAX, APPROACH_MIN, vel01);
-  const leave = cur ? ease((t - cur.end) / LEAVE_SEC) : 1;
-  const start = cur ? v3(keyX(cur.pitch), surfaceY(cur.pitch, depthAt(cur, t)) + pad + HOVER * leave, keyZ(cur.pitch, finger)) : null;
+  const approach = lerp(APPROACH_MAX, APPROACH_MIN, vel01) * st.smooth, leaveSec = LEAVE_SEC * st.smooth, relaxSec = RELAX_SEC * st.smooth;
+  const leave = cur ? ease((t - cur.end) / leaveSec) : 1;
+  const start = cur ? v3(keyX(cur.pitch), surfaceY(cur.pitch, depthAt(cur, t)) + pad + HOVER * st.lift * leave, keyZ(cur.pitch, finger)) : null;
   const gap = nxt && cur ? nxt.start - cur.end : Infinity;
-  const relaxable = !cur || gap > RELAX_SEC + approach + LEAVE_SEC + 0.15;
-  const relax = !cur ? 1 : relaxable ? ease((t - (cur.end + LEAVE_SEC)) / RELAX_SEC) : 0;
+  const relaxable = !cur || gap > relaxSec + approach + leaveSec + 0.15;
+  const relax = !cur ? 1 : relaxable ? ease((t - (cur.end + leaveSec)) / relaxSec) : 0;
   if (nxt) {
     const p = ease((t - (nxt.start - approach)) / approach);
     const target = v3(keyX(nxt.pitch), surfaceY(nxt.pitch, 0) + pad, keyZ(nxt.pitch, finger));
-    return { pressing: false, pitch: null, depth: 0, key: null, start, target, p, arc: (0.25 + 0.9 * vel01) * Math.sin(Math.PI * p) * (1 - 0.4 * p), relax };
+    return { pressing: false, pitch: null, depth: 0, key: null, start, target, p, arc: st.lift * (0.25 + 0.9 * vel01) * Math.sin(Math.PI * p) * (1 - 0.4 * p), relax };
   }
   return { pressing: false, pitch: null, depth: 0, key: null, start, target: null, p: 0, arc: 0, relax };
 }
@@ -141,9 +147,9 @@ function wristDip(notes: { start: number; vel: number }[], t: number): number {
 const FINGERS: FingerNo[] = [1, 2, 3, 4, 5];
 
 /** The pose of one hand at time t (seconds). Pure: the same inputs always give the same pose. */
-export function handPoseAt(tl: HandsTimeline, side: Hand, t: number, scale = 1): HandPose {
+export function handPoseAt(tl: HandsTimeline, side: Hand, t: number, scale = 1, style: MotionStyle = DEFAULT_MOTION): HandPose {
   const s = side === 'right' ? 1 : -1;
-  const raws = FINGERS.map(f => rawState(tl.segs[side].get(f) ?? [], f, t));
+  const raws = FINGERS.map(f => rawState(tl.segs[side].get(f) ?? [], f, t, style));
   let maxArc = 0; for (const r of raws) if (r) maxArc = Math.max(maxArc, r.arc);
   const w = wristPath(tl.groups[side], s, scale, t);
   const wx = w?.x ?? s * 9, wz = w?.z ?? 10.5;
@@ -151,7 +157,7 @@ export function handPoseAt(tl: HandsTimeline, side: Hand, t: number, scale = 1):
   const frame: HandFrame = { wrist: v3(wx, wy, wz), yaw: -s * 0.08, side };
   const F = v3(Math.sin(frame.yaw), 0, -Math.cos(frame.yaw)), Rr = v3(Math.cos(frame.yaw), 0, Math.sin(frame.yaw));
   const fingers: FingerPose[] = FINGERS.map((f, k) => {
-    const rest = v3(wx + F.x * REACH[f] * scale + Rr.x * s * NEUTRAL_X[f] * scale, KEY_TOP.white + HOVER * 0.9 + padY(f), wz + F.z * REACH[f] * scale + Rr.z * s * NEUTRAL_X[f] * scale);
+    const rest = v3(wx + F.x * REACH[f] * scale + Rr.x * s * NEUTRAL_X[f] * scale, KEY_TOP.white + HOVER * style.lift * 0.9 + padY(f), wz + F.z * REACH[f] * scale + Rr.z * s * NEUTRAL_X[f] * scale);
     const r = raws[k]; let tip: Vec3;
     if (!r) tip = rest;
     else if (r.pressing) tip = r.key!;

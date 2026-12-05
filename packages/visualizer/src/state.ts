@@ -57,13 +57,18 @@ export function visualPedalSpans(notes: NoteEvent[], tl: MusicalTimeline, cc64: 
 }
 
 /** Precompute per-note times once per (notes, timeline, cc64, sustain settings). */
-export function prepareScene(notes: readonly NoteEvent[], tl: MusicalTimeline, cc64: { tick: number; value: number }[], s: VizSettings): PreparedScene {
+/**
+ * `range` (3D only) keeps the notes of the keyboard shown (44 to 102 keys or custom); without it the 88 keys A0..C8 are used, which is
+ * what the 2D visualizer can draw. The range only changes what is drawn: audio and export length always use every note.
+ */
+export function prepareScene(notes: readonly NoteEvent[], tl: MusicalTimeline, cc64: { tick: number; value: number }[], s: VizSettings, range?: { low: number; high: number }): PreparedScene {
   const spans = visualPedalSpans([...notes], tl, cc64, s);
   const prepared: PreparedNote[] = [];
   // Lane layers for same-pitch overlaps. A note still visually sounding (pedal tail included) counts as occupying the lane,
   // so repeated notes stay readable. This only affects drawing, never the notes or the audio.
   const byPitch = new Map<number, PreparedNote[]>();
-  const sorted = [...notes].filter(n => isPianoPitch(n.pitch)).sort((a, b) => a.startTick - b.startTick || a.pitch - b.pitch);
+  const shown = range ? (p: number) => Number.isInteger(p) && p >= range.low && p <= range.high : isPianoPitch;
+  const sorted = [...notes].filter(n => shown(n.pitch)).sort((a, b) => a.startTick - b.startTick || a.pitch - b.pitch);
   for (const n of sorted) {
     const startSec = tl.ticksToSeconds(n.startTick);
     const endSec = tl.ticksToSeconds(n.startTick + n.durationTicks);

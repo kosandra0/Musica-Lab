@@ -22,8 +22,8 @@ Musica-Lab is a piano MIDI editor, recorder and visualizer. Record or import a p
 - **Sound:** sampled and SoundFont instruments (import your own `.sf2`/`.sf3`), equaliser, reverb, other effects, pitch shift and volume.
 - **App master volume:** Settings, Audio sets how loud Musica-Lab is on your computer (0 to 200 %, Mute, Reset). It never changes recordings, projects, MIDI files or exported videos. Optional **audio diagnostics** show voices, latency and background loading.
 - **Sheet music:** sharper PDF score with voices and tuplets.
-- **Visualizer:** 2D Classic and 3D Perspective falling-notes views with separate 2D and 3D theme sets (20 of the themes are new calm, minimal ones), sustain styles and hands display.
-- **Video export:** MP4 video (H.264 via FFmpeg), with a large preview that shows the finished picture, including your name, song name and logo, before you render. The logo can be a picture (PNG, JPEG, WebP) or a **looping video** (MP4, WebM, MOV, MKV, AVI, GIF and more, under 10 MB).
+- **Visualizer:** 2D Classic and 3D Perspective falling-notes views with separate 2D and 3D theme sets (20 of the themes are new calm, minimal ones), sustain styles and hands display. The 3D view shows a modelled piano and two realistic, jointed hands that play the notes (made in Blender; on by default). You can choose the keyboard size (44, 61, 76, 88 or 102 keys, or your own range), the piano case, key finishes, note style and glow, lighting, camera angle, skin tone, sleeves and how the hands move.
+- **Video export:** MP4 video (H.264 via FFmpeg) at 24, 30, 48, 60, 90 or 120 FPS, from 240p up to 4K UHD or a custom size. A 3D video uses exactly the look you set and does not start until the piano and hand models have loaded. A large preview shows the finished picture, including your name, song name and logo, before you render. The logo can be a picture (PNG, JPEG, WebP) or a **looping video** (MP4, WebM, MOV, MKV, AVI, GIF and more, under 10 MB).
 - **My Files:** one list of your saved projects (`.mlab`), MIDI files and rendered 2D and 3D videos, filterable by today, yesterday, this week, this month or a custom date range.
 - **Safe closing:** a warning in the app's own style if a video is rendering, a recording is running, or Studio or Visualizer changes are unsaved. Recovery backups restore your notes and your Studio, Sound and Visualizer settings.
 - **Roomy workspace:** collapse the sidebar and hide or show the Studio inspector, with smooth sliding panels. **Show Folder** buttons open your save folders in File Explorer.
@@ -33,7 +33,7 @@ Musica-Lab is a piano MIDI editor, recorder and visualizer. Record or import a p
 
 1. Go to the [latest release](https://github.com/kosandra0/Musica-Lab/releases/latest) (marked **Latest**).
 2. Download one of these:
-   - `Musica-Lab_2.1.0_x64-setup.exe`: the installer. It adds a Start menu entry and associates `.mlab` project files with Musica-Lab.
+   - `Musica-Lab_2.2.0_x64-setup.exe`: the installer. It adds a Start menu entry and associates `.mlab` project files with Musica-Lab.
    - `musica-lab-desktop.exe`: the app itself, without an installer.
 3. Run the file. Windows may show a SmartScreen warning for an app that is not yet widely downloaded; check the file against the SHA-256 checksum listed in the release notes before you run it.
 
@@ -74,15 +74,19 @@ The render tests (`packages/render`) are slow (several minutes) and run separate
 | `packages/visualizer` | 2D and 3D falling-notes renderers and themes |
 | `packages/render` | Offline video rendering and FFmpeg output |
 | `apps/web/public/soundfonts` | Bundled SoundFonts (licences in each folder) |
-| `tools` | Helper scripts for export validation, instrument catalog and notation |
+| `apps/web/public/models/piano` | The 3D piano kit and rigged hands (glTF), exported from Blender |
+| `assets/blender` | The Blender master file and a preview render of the piano and hands |
+| `tools` | Helper scripts for export validation, instrument catalog, notation and the Blender piano build (`tools/blender/build_piano_assets.py`) |
 
-## Known issues (version 2.1.0)
+## Known issues (version 2.2.0)
 
 - The app cannot switch the audio output device by itself in the desktop edition (Windows only reveals device names to apps with microphone permission, which Musica-Lab does not ask for). Use **Choose in Windows (volume mixer)** in Settings.
 - While playing live, most of the remaining delay is the audio output of Windows and your device (about 30 to 50 ms on the test PC). Bluetooth speakers and headphones add much more.
 - Keys above C8 and below C0 sound in live playing, playback and exported videos by borrowing the nearest recorded key 1 to 3 octaves away. A key with no recording within 3 octaves stays silent, and the highest borrowed keys can sound a little brighter than a real piano.
 - Right after connecting, the instrument's samples are unpacked in the background for about 10 seconds. Until then, the first press of a key can still be a little late.
 - Rendering is slow on low-powered PCs: a 2 minute 48 second video took about 28 minutes to render on a 2-core test PC.
+- On wider keyboards (102 keys or a custom range) notes below A0 and above C8 are drawn and played by the hands; their sound in exported videos has not yet been checked separately.
+- The 3D hands are modelled, not scanned: knuckles can look slightly ridged when the fingers curl tightly.
 - The installer has not been tested on a clean Windows installation or a separate Windows user account.
 - The App master volume above 100 % uses a soft limiter; the in-app video player follows it only up to 100 %.
 - Audio diagnostics cannot measure the time of each audio block inside the WebView2 audio thread; dropouts are shown only when the runtime reports them.

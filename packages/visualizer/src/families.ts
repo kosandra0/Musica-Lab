@@ -12,7 +12,7 @@ export const THEME_FAMILIES: ThemeFamily[] = [
   { id: 'silent-moon', name: 'Silent Moon', note: 'Moonlit silver on near-black.', theme2d: 'silent-moon', theme3d: 'midnight-glass', hands: 'glass' },
   { id: 'rose-quartz', name: 'Rose Quartz', note: 'Dusty rose, lavender, translucent gradients.', theme2d: 'rose-quartz', theme3d: 'cinematic', hands: 'porcelain' },
   { id: 'frosted-glass', name: 'Frosted Glass', note: 'Cool translucent blues and soft white.', theme2d: 'frosted-glass', theme3d: 'glass', hands: 'glass' },
-  { id: 'deep-space', name: 'Deep Space', note: 'Navy depth with purple and cyan.', theme2d: 'deep-space', theme3d: 'polar-lights', hands: 'wireframe' },
+  { id: 'deep-space', name: 'Deep Space', note: 'Navy depth with purple and cyan.', theme2d: 'deep-space', theme3d: 'polar-lights', hands: 'glass' }, // wireframe is a diagnostic look now, not a family default
   { id: 'golden-hour', name: 'Golden Hour', note: 'Amber, champagne and sunset gold.', theme2d: 'golden-hour', theme3d: 'concert-hall', hands: 'cinematic' },
   { id: 'classical', name: 'Classical', note: 'Ivory, ebony and warm gold.', theme2d: 'classical', theme3d: 'classical', hands: 'natural' },
   { id: 'mahogany', name: 'Warm Mahogany', note: 'Polished wood and amber light.', theme2d: 'sunset', theme3d: 'mahogany', hands: 'natural' },

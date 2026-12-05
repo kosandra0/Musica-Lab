@@ -26,6 +26,7 @@ export function snapshot3d(s: Studio, st: Settings, shared: VizSettings = shared
     effects: structuredClone(s.effects), fineTuneCents: s.fineTuneCents, volume: s.volume, branding: { ...getBranding().settings }, logo: getBranding().logo, shared: { ...shared },
     themeId: v.themeId, customAccent: v.customAccent, camera: v.camera, fov: v.fov, camHeight: v.camHeight ?? 1, camDistance: v.camDistance ?? 1, lightLevel: v.lightLevel ?? 1, glossyKeys: !!v.glossyKeys,
     cameraMotion: v.cameraMotion, showKeyboard: v.showKeyboard, hands: structuredClone(v.hands),
+    keyboard: v.keyboard ?? '88', keyLow: v.keyLow, keyHigh: v.keyHigh, style3d: structuredClone(v.style3d), camAngle: v.camAngle ?? 0,
     ...(v.camera === 'scorekeys' ? { score: { strip: scoreStripFor(s.playNotes, s.playTimeline, s.score), split: v.scoreSplit ?? 0.4, opacity: v.scoreOpacity ?? 1, staffHighlight: v.scoreHighlight !== false, scoreOnly: !!v.scoreOnly } } : {}),
   };
 }

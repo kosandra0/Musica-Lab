@@ -10,3 +10,5 @@ export * from './families';
 export * from './hands';
 export * from './branding';
 export * from './scoreStrip';
+export * from './keyboardRange';
+export { setPianoAssetFetcher, loadPianoKit, loadHandModels, type AssetFetcher, type PianoKit, type HandModels, type RigBone, type HandRig } from './piano3d/assets';

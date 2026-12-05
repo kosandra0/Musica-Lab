@@ -31,7 +31,7 @@ export interface ExportSnapshot {
   shared: Pick<VizSettings, 'lookaheadSec' | 'visualSustain' | 'simulatedPedalSec' | 'velocityMode' | 'noteWidth' | 'handSplit' | 'handColors' | 'leftColor' | 'rightColor'>;
 }
 export type EncoderSpeed = 'veryfast' | 'superfast' | 'ultrafast';
-export interface ExportRequest { preset?: EncoderSpeed; name: string; width: number; height: number; fps: 30 | 60 | 90; crf: number; sampleRate: 44100 | 48000; tailSec: number; snapshot: ExportSnapshot }
+export interface ExportRequest { preset?: EncoderSpeed; name: string; width: number; height: number; fps: import('./formats').ExportFps; crf: number; sampleRate: 44100 | 48000; tailSec: number; snapshot: ExportSnapshot }
 
 export type JobStage = 'idle' | 'preparing' | 'audio' | 'frames' | 'finishing' | 'done' | 'cancelled' | 'error';
 export interface JobState {

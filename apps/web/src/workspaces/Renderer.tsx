@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
-import { CAMERA_PRESETS, HAND_PRESETS, normalizeHands, planExport2D, resolveTheme2D, THEMES, THEMES_2D, type Quality, type ShadowQuality } from '@musica-lab/visualizer';
+import { CAMERA_PRESETS, HAND_PRESETS, QUALITY_LEVELS, normalizeHands, pitchName, planExport2D, rangeKeyCount, resolveTheme2D, THEMES, THEMES_2D, type Quality, type ShadowQuality } from '@musica-lab/visualizer';
+import { EXPORT_FPS, RESOLUTIONS, clampCustomSize, gpuMaxFrame, sizeSupported, type ExportFps } from '../export/formats';
+import { view3dParams } from '../state/view3d';
 import { Button, Collapsible, EmptyState, Segmented, Select, Slider } from '../ui/kit';
 import { Icon } from '../ui/icons';
 import { isDesktop, updateViz, updateViz2d, useSettings, type Workspace } from '../state/settings';
@@ -13,11 +15,6 @@ import { openExport } from '../playback/store';
 import { VideoPlayerCard } from '../playback/VideoPlayer';
 import { cancelExport, dismissJob, jobRunning, revealExport, startExport2D, useExportJob } from '../export/video2d';
 
-const RESOLUTIONS = [
-  { value: '240', label: '240p · 426×240', w: 426, h: 240 }, { value: '360', label: '360p · 640×360', w: 640, h: 360 },
-  { value: '480', label: '480p · 854×480', w: 854, h: 480 }, { value: '720', label: '720p HD · 1280×720', w: 1280, h: 720 },
-  { value: '1080', label: '1080p Full HD · 1920×1080', w: 1920, h: 1080 }, { value: '1440', label: '1440p QHD · 2560×1440', w: 2560, h: 1440 },
-];
 const QUALITY: Record<string, number> = { standard: 20, high: 17, ultra: 14 }; // x264 CRF: lower is better quality, larger file
 
 async function ffmpegStatus(): Promise<{ available: boolean; version: string | null } | null> {
@@ -35,7 +32,9 @@ export function Renderer({ go }: { go: (w: Workspace) => void }) {
   const job = useExportJob();
   const desktop = isDesktop();
   const [res, setRes] = useState('720');
-  const [fps, setFps] = useState<'30' | '60' | '90'>('60');
+  const [fps, setFps] = useState<string>('60');
+  const [customW, setCustomW] = useState(1600);
+  const [customH, setCustomH] = useState(900);
   const [quality, setQuality] = useState('standard');
   const [rate, setRate] = useState<'48000' | '44100'>('48000');
   const [tail, setTail] = useState(1);
@@ -51,26 +50,31 @@ export function Renderer({ go }: { go: (w: Workspace) => void }) {
   useEffect(() => { void ffmpegStatus().then(setFf); }, []);
   useEffect(() => { if (!jobRunning()) setName(s.title); }, [s.title]);
 
-  const r = RESOLUTIONS.find(x => x.value === res)!;
+  const gpu = useMemo(() => gpuMaxFrame(), []);
+  const resOptions = useMemo(() => [...RESOLUTIONS.filter(x => sizeSupported(x.w, x.h)).map(x => ({ value: x.value, label: x.label })), { value: 'custom', label: 'Custom size…' }], []);
+  const custom = clampCustomSize(customW, customH);
+  const r = res === 'custom' ? { w: custom.w, h: custom.h } : (RESOLUTIONS.find(x => x.value === res) ?? RESOLUTIONS[3]!);
+  const sizeOk = sizeSupported(r.w, r.h);
+  const p3 = useMemo(() => view3dParams(st.viz), [st.viz]);
   const theme = useMemo(() => resolveTheme2D(st.viz2d.themeId, st.customThemes2d), [st.viz2d.themeId, st.customThemes2d]);
   const shared = useMemo(() => sharedViz(st.viz, s.score.splitPitch), [st.viz, s.score.splitPitch]);
   const plan = useMemo(() => (s.notes.length ? planExport2D({ notes: s.playNotes, timeline: s.playTimeline, cc64: s.cc64, fps: Number(fps), sampleRate: Number(rate), tailSec: tail, audioPedal: 'respect', shared }).plan : null), [s.playNotes, s.playTimeline, s.cc64, s.notes.length, fps, rate, tail, shared]);
 
   const ffOk = ff !== 'checking' && ff !== null && ff.available;
   const running = jobRunning();
-  const reason = !desktop ? 'Video export is available in Musica-Lab Desktop.' : !s.notes.length ? 'Load or record some notes first.' : ff === 'checking' ? 'Checking FFmpeg…' : !ffOk ? 'FFmpeg was not found on this computer, so video cannot be encoded.' : running ? 'A render is already running.' : '';
+  const reason = !desktop ? 'Video export is available in Musica-Lab Desktop.' : !s.notes.length ? 'Load or record some notes first.' : !sizeOk ? `${r.w}×${r.h} is larger than this graphics card can draw${gpu ? ` (up to ${gpu.w}×${gpu.h})` : ''}.` : ff === 'checking' ? 'Checking FFmpeg…' : !ffOk ? 'FFmpeg was not found on this computer, so video cannot be encoded.' : running ? 'A render is already running.' : '';
 
   const begin = () => {
     if (engine === '3d') {
       // the 3D exporter (and Three.js) is loaded only when a 3D export is actually started
       void import('../export/video3d').then(m => m.startExport3D({
-        name: name.trim() || s.title, width: r.w, height: r.h, fps: Number(fps) as 30 | 60 | 90, crf: QUALITY[quality]!, sampleRate: Number(rate) as 44100 | 48000, tailSec: tail, quality: q3d, shadows, preset: speed,
+        name: name.trim() || s.title, width: r.w, height: r.h, fps: Number(fps) as ExportFps, crf: QUALITY[quality]!, sampleRate: Number(rate) as 44100 | 48000, tailSec: tail, quality: q3d, shadows, preset: speed,
         snapshot: snapshot3d(s, st, shared),
       })).catch(() => { /* the job records its own error */ });
       return;
     }
     startExport2D({
-      preset: speed, name: name.trim() || s.title, width: r.w, height: r.h, fps: Number(fps) as 30 | 60 | 90, crf: QUALITY[quality]!, sampleRate: Number(rate) as 44100 | 48000, tailSec: tail,
+      preset: speed, name: name.trim() || s.title, width: r.w, height: r.h, fps: Number(fps) as ExportFps, crf: QUALITY[quality]!, sampleRate: Number(rate) as 44100 | 48000, tailSec: tail,
       // frozen copies: later edits, theme or setting changes cannot affect this render
       snapshot: snapshot2d(s, st, shared),
     }).catch(() => { /* the job records its own error */ });
@@ -104,13 +108,21 @@ export function Renderer({ go }: { go: (w: Workspace) => void }) {
           <label className="field"><span className="label">File name</span><input className="input" type="text" value={name} maxLength={60} disabled={running} onChange={e => setName(e.target.value)} /></label>
           <div className="field"><span className="label">Profile</span>
             <div className="row">{PROFILES.map(p => { const on = res === p.res && fps === p.fps && quality === p.quality; return <Button key={p.id} size="sm" variant={on ? 'primary' : ''} aria-pressed={on} title={p.hint} disabled={running} onClick={() => { setRes(p.res); setFps(p.fps); setQuality(p.quality); }}>{p.name}</Button>; })}</div></div>
-          <Select label="Resolution" value={res} onChange={setRes} options={RESOLUTIONS} />
-          <div className="field"><span className="label">Frame rate</span><Segmented label="Frame rate" value={fps} onChange={setFps} options={[{ value: '30', label: '30' }, { value: '60', label: '60' }, { value: '90', label: '90' }]} /></div>
+          <Select label="Resolution" value={res} onChange={setRes} options={resOptions} />
+          {res === 'custom' && (
+            <div className="row" style={{ gap: 8 }}>
+              <label className="field"><span className="label">Width</span><input className="input" type="number" min={160} max={3840} step={2} value={customW} disabled={running} onChange={e => setCustomW(Number(e.target.value))} /></label>
+              <label className="field"><span className="label">Height</span><input className="input" type="number" min={90} max={2160} step={2} value={customH} disabled={running} onChange={e => setCustomH(Number(e.target.value))} /></label>
+              <div className="dim" style={{ fontSize: '0.84em', alignSelf: 'end' }}>Renders {custom.w}×{custom.h} (even sizes, 160×90 to 3840×2160)</div>
+            </div>
+          )}
+          {gpu && <div className="dim" style={{ fontSize: '0.82em' }}>This graphics card can draw frames up to {gpu.w}×{gpu.h}; larger sizes are not offered.</div>}
+          <div className="field"><span className="label">Frame rate</span><Segmented label="Frame rate" value={fps} onChange={setFps} options={EXPORT_FPS.map(f => ({ value: String(f), label: String(f) }))} /></div>
           <Select label="Format" value="mp4" onChange={() => {}} options={[{ value: 'mp4', label: 'MP4 · H.264 + AAC' }]} />
           <div className="field"><span className="label">Quality</span><Segmented label="Quality" value={quality} onChange={setQuality} options={[{ value: 'standard', label: 'Standard' }, { value: 'high', label: 'High' }, { value: 'ultra', label: 'Ultra' }]} /></div>
           {effectsTailSec(s.effects) > tail && <p className="muted" role="status">The reverb or delay in Sound rings for about {effectsTailSec(s.effects).toFixed(1)} s; the tail is {tail} s, so the end of the echo would be cut. Raise "Reverb / release tail" to keep it.</p>}
           {externalPlayerWarning(r.w, r.h, Number(fps)) && <p className="muted" role="status">{externalPlayerWarning(r.w, r.h, Number(fps))} You can still render it.</p>}
-          <p className="dim" style={{ fontSize: '0.82em' }}>Saved to Videos\Musica-Lab. Existing files are never overwritten. 90 FPS is an export target; your computer only has to render it, not play it live.</p>
+          <p className="dim" style={{ fontSize: '0.82em' }}>Saved to Videos\Musica-Lab. Existing files are never overwritten. 90 and 120 FPS are export targets; your computer only has to render them, not play them live. 24 FPS gives a film look.</p>
         </div>
         <div className="card card-pad stack">
           <h2>Look</h2>
@@ -122,8 +134,10 @@ export function Renderer({ go }: { go: (w: Workspace) => void }) {
             <>
               <Select label="Theme" value={st.viz.themeId} onChange={id => updateViz({ themeId: id })} options={[...THEMES.map(t => ({ value: t.id, label: t.name })), { value: 'custom', label: 'Custom colours' }]} />
               <div className="dim" style={{ fontSize: '0.86em' }}>Camera: {CAMERA_PRESETS.find(c => c.id === st.viz.camera)?.name} · field of view {st.viz.fov}° · {st.viz.cameraMotion === 'gentle' ? 'gentle drift' : 'still'}</div>
-              <Select label="3D rendering quality" value={q3d} onChange={setQ3d} options={[{ value: 'reduced', label: 'Reduced (lightest: no antialiasing, fewer notes)' }, { value: 'balanced', label: 'Balanced' }, { value: 'quality', label: 'High (antialiasing, most notes)' }]} />
-              <Select label="Shadows" value={shadows} onChange={setShadows} options={[{ value: 'off', label: 'Off (fastest)' }, { value: 'low', label: 'Soft (1024 map)' }, { value: 'high', label: 'High (2048 map)' }]} />
+              <div className="dim" style={{ fontSize: '0.86em' }}>Piano: {rangeKeyCount(p3.range)} keys ({pitchName(p3.range.low)}–{pitchName(p3.range.high)}) · hands {p3.hands.enabled ? (HAND_PRESETS.find(h => h.id === p3.hands.preset)?.name ?? p3.hands.preset) : 'off'} · camera turn {p3.cameraAdjust.angle ?? 0}°</div>
+              <Select label="3D rendering quality" value={q3d} onChange={setQ3d} options={QUALITY_LEVELS.map(q => ({ value: q.id, label: `${q.name} · ${q.hint}` }))} />
+              <Select label="Shadows" value={shadows} onChange={setShadows} options={[{ value: 'off', label: 'Off (fastest)' }, { value: 'low', label: 'Soft (1024 map)' }, { value: 'high', label: q3d === 'ultra' ? 'High (4096 map at Ultra)' : 'High (2048 map)' }]} />
+              {shadows !== 'off' && <Slider label="Shadow darkness" value={p3.style.shadowStrength} min={0} max={1.5} step={0.05} onChange={shadowStrength => updateViz({ style3d: { ...p3.style, shadowStrength } })} format={x => `${Math.round(x * 100)}%`} />}
             </>
           )}
           <Select label="Sustain display" value={st.viz.visualSustain} onChange={v => updateViz({ visualSustain: v as 'off' | 'cc64' | 'simulated' })} options={[{ value: 'cc64', label: 'Respect CC64' }, { value: 'simulated', label: 'On (simulated)' }, { value: 'off', label: 'Off' }]} />

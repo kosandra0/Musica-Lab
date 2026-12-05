@@ -5,7 +5,7 @@ const dist = (p: ReturnType<typeof cameraPose>) => p.position.distanceTo(p.targe
 
 describe('3D camera angles', () => {
   it('offers the specification angles, including close-up hands and wide cinematic', () => {
-    expect(CAMERA_PRESETS.map(p => p.name)).toEqual(expect.arrayContaining(['Top-down', 'Angled', 'Close-up hands', 'Wide cinematic']));
+    expect(CAMERA_PRESETS.map(p => p.name)).toEqual(expect.arrayContaining(['Front raised', 'Cinematic perspective', 'First-person piano view', 'Elevated performance view', 'Three-quarter perspective', 'Close-up hands view', 'Top-down', 'Wide cinematic']));
   });
   it('the close-up is much nearer than the full-keyboard angles, which never get closer than the 88 keys need', () => {
     const close = dist(cameraPose('closeup', 38, 16 / 9, false)), classic = dist(cameraPose('classic', 42, 16 / 9, false)), wide = dist(cameraPose('wide', 34, 16 / 9, false));
@@ -19,8 +19,18 @@ describe('3D camera angles', () => {
     expect(higher.position.y).toBeGreaterThan(base.position.y);
     const far = cameraPose('angled', 42, 16 / 9, false, { height: 1, distance: 1.5 });
     expect(dist(far) / dist(base)).toBeCloseTo(1.5, 5);
-    expect(clampAdjust({ height: 9, distance: 0 })).toEqual({ height: 1.6, distance: 1 });
-    expect(clampAdjust({ height: 0.1, distance: 0.1 })).toEqual({ height: 0.5, distance: 0.6 });
+    expect(clampAdjust({ height: 9, distance: 0 })).toEqual({ height: 1.6, distance: 1, angle: 0 });
+    expect(clampAdjust({ height: 0.1, distance: 0.1, angle: 99 })).toEqual({ height: 0.5, distance: 0.6, angle: 40 });
+  });
+  it('frames the chosen keyboard size: a 44-key range needs less distance than 102 keys, centred on the range', () => {
+    const small = cameraPose('classic', 42, 16 / 9, false, undefined, { center: 3, width: 26 }), big = cameraPose('classic', 42, 16 / 9, false, undefined, { center: 0, width: 60 });
+    expect(dist(small)).toBeLessThan(dist(big));
+    expect(small.target.x).toBeCloseTo(3, 6);
+  });
+  it('the sideways angle turns the camera around the aim point without changing its distance', () => {
+    const a = cameraPose('elevated', 40, 16 / 9, false), b = cameraPose('elevated', 40, 16 / 9, false, { height: 1, distance: 1, angle: 30 });
+    expect(dist(b)).toBeCloseTo(dist(a), 5);
+    expect(b.position.x).not.toBeCloseTo(a.position.x, 2);
   });
   it('is deterministic and moves toward the player when the hands are shown', () => {
     expect(cameraPose('low', 52, 16 / 9, true)).toEqual(cameraPose('low', 52, 16 / 9, true));

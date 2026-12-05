@@ -12,6 +12,8 @@ export interface ExportPlanInput {
   /** Audio sustain is independent of the visual sustain mode. */
   audioPedal: 'respect' | 'ignore';
   shared?: Partial<VizSettings>;
+  /** 3D keyboard range whose notes are drawn (default: the 88 keys). Never changes the audio or the length. */
+  range?: { low: number; high: number };
 }
 export interface ExportPlan { plan: RenderPlan; scene: PreparedScene; audioEndTick: number }
 
@@ -25,7 +27,7 @@ export function planExport2D(i: ExportPlanInput): ExportPlan {
   const aSpans = i.audioPedal === 'respect' ? sustainSpans(i.cc64, lastTick) : [];
   const audioEndTick = i.notes.reduce((m, n) => Math.max(m, soundingEndTick(n, aSpans)), lastTick);
   const shared: VizSettings = { ...DEFAULT_SETTINGS, ...(i.shared ?? {}) };
-  const scene = prepareScene(i.notes, i.timeline, i.cc64, shared);
+  const scene = prepareScene(i.notes, i.timeline, i.cc64, shared, i.range);
   const endTick = Math.max(audioEndTick, Math.ceil(i.timeline.secondsToTicks(scene.durationSec)));
   return { plan: planRender(i.timeline, endTick, i.fps, i.sampleRate, i.tailSec), scene, audioEndTick };
 }

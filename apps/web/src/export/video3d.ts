@@ -5,6 +5,9 @@ import {
   DEFAULT_SETTINGS, VisualizerView, customTheme, planExport2D, themeById, type CameraMotion, type CameraPreset, type Quality, type ShadowQuality, type VizSettings, type HandsConfig, type ScoreStrip, compositeOverlay } from '@musica-lab/visualizer';
 import { jobShared, type EncoderSpeed } from './video2d';
 import { FrameSender, type BeginResult } from './frameSender';
+import type { ExportFps } from './formats';
+import { view3dParams, type View3DParamsInput } from '../state/view3d';
+import { pitchName, rangeKeyCount } from '@musica-lab/visualizer';
 
 /**
  * Desktop video export of the 3D Perspective visualizer (actual Three.js scene).
@@ -30,10 +33,12 @@ export interface Export3DSnapshot {
   score?: { strip: ScoreStrip | null; split: number; opacity: number; staffHighlight: boolean; scoreOnly: boolean };
   /** 3D hands (frozen copy of the settings); the hands move from the same notes as the picture */
   hands: HandsConfig;
+  /** keyboard size, piano/note/lighting style and sideways camera angle (frozen copies; see state/view3d.ts) */
+  keyboard?: View3DParamsInput['keyboard']; keyLow?: number; keyHigh?: number; style3d?: View3DParamsInput['style3d']; camAngle?: number;
 }
 export interface Export3DRequest {
   preset?: EncoderSpeed;
-  name: string; width: number; height: number; fps: 30 | 60 | 90; crf: number; sampleRate: 44100 | 48000; tailSec: number;
+  name: string; width: number; height: number; fps: ExportFps; crf: number; sampleRate: 44100 | 48000; tailSec: number;
   /** 3D rendering cost controls. Export always uses one device pixel per pixel. */
   quality: Quality; shadows: ShadowQuality;
   snapshot: Export3DSnapshot;
@@ -44,7 +49,9 @@ const gpuHint = 'Try Reduced quality, shadows Off, or a smaller resolution, and 
 /** The 3D scene exactly as it is exported (the preview uses it too). */
 export function createExportView(canvas: HTMLCanvasElement, snap: Export3DSnapshot, scene: ReturnType<typeof planExport2D>['scene'], o: { width: number; height: number; quality: Quality; shadows: ShadowQuality }): VisualizerView {
   const theme = snap.themeId === 'custom' ? customTheme(themeById('classical'), snap.customAccent) : themeById(snap.themeId);
-  const view = new VisualizerView(canvas, { quality: o.quality, theme, camera: snap.camera, fov: snap.fov, cameraAdjust: { height: snap.camHeight ?? 1, distance: snap.camDistance ?? 1 }, look: { light: snap.lightLevel ?? 1, glossy: !!snap.glossyKeys }, pixelRatio: 1, shadows: o.shadows, cameraMotion: snap.cameraMotion, hands: snap.hands, ...(snap.score ? { score: { strip: snap.score.strip, layout: { split: snap.score.split, opacity: snap.score.opacity, staffHighlight: snap.score.staffHighlight, scoreOnly: snap.score.scoreOnly } } } : {}) });
+  // the same settings-to-view mapping as the live Visualizer page (state/view3d.ts); never interactive: frames depend only on time
+  const p = view3dParams(snap);
+  const view = new VisualizerView(canvas, { quality: o.quality, theme, camera: snap.camera, fov: snap.fov, cameraAdjust: p.cameraAdjust, look: { light: snap.lightLevel ?? 1, glossy: !!snap.glossyKeys }, pixelRatio: 1, shadows: o.shadows, cameraMotion: snap.cameraMotion, hands: p.hands, range: p.range, style: p.style, interactive: false, ...(snap.score ? { score: { strip: snap.score.strip, layout: { split: snap.score.split, opacity: snap.score.opacity, staffHighlight: snap.score.staffHighlight, scoreOnly: snap.score.scoreOnly } } } : {}) });
   view.resize(o.width, o.height);
   view.setSettings({ ...DEFAULTS_FOR_3D, ...snap.shared });
   view.setKeyboardVisible(snap.showKeyboard);
@@ -56,9 +63,10 @@ export async function startExport3D(req: Export3DRequest): Promise<void> {
   const invoke = jobShared.invoke();
   if (!invoke) { jobShared.begin({ stage: 'error', message: 'Video export is available in Musica-Lab Desktop.' }); return; }
   const snap = req.snapshot;
-  const { plan, scene, audioEndTick } = planExport2D({ notes: snap.notes, timeline: snap.timeline, cc64: snap.cc64, fps: req.fps, sampleRate: req.sampleRate, tailSec: req.tailSec, audioPedal: 'respect', shared: snap.shared });
+  const p3 = view3dParams(snap);
+  const { plan, scene, audioEndTick } = planExport2D({ notes: snap.notes, timeline: snap.timeline, cc64: snap.cc64, fps: req.fps, sampleRate: req.sampleRate, tailSec: req.tailSec, audioPedal: 'respect', shared: snap.shared, range: p3.range });
   const theme = snap.themeId === 'custom' ? customTheme(themeById('classical'), snap.customAccent) : themeById(snap.themeId);
-  const looks = `3D · ${theme.name} · ${req.width}×${req.height} · ${req.fps} FPS · ${req.quality}${req.shadows !== 'off' ? ` + ${req.shadows} shadows` : ''}`;
+  const looks = `3D · ${theme.name} · ${rangeKeyCount(p3.range)} keys (${pitchName(p3.range.low)}–${pitchName(p3.range.high)}) · hands ${p3.hands.enabled ? p3.hands.preset : 'off'} · ${req.width}×${req.height} · ${req.fps} FPS · ${req.quality}${req.shadows !== 'off' ? ` + ${req.shadows} shadows` : ''}`;
   jobShared.begin({ stage: 'preparing', total: plan.frameCount, label: req.name, looks, durationSec: plan.durationSec, samples: plan.sampleCount });
 
   let view: VisualizerView | null = null;
@@ -73,6 +81,11 @@ export async function startExport3D(req: Export3DRequest): Promise<void> {
     } catch (e) {
       throw new Error(`The 3D scene could not start (${e instanceof Error ? e.message : String(e)}). ${gpuHint}`);
     }
+    // the Blender piano, note bars and hands must be in place: a video never silently uses the simple stand-in shapes
+    await view.ready;
+    await view.handsReady;
+    if (view.assetError) throw new Error(`${view.assetError} The video was not started, so nothing was saved. Check that the app's model files are present (models/piano) and try again.`);
+    if (view.usingStandIns) throw new Error('The 3D piano and hand models are not loaded, so the video was not started (it would show simple stand-in shapes). Try again in a moment.');
     const lim = view.gpuLimits;
     if (lim.bufferWidth !== req.width || lim.bufferHeight !== req.height) throw new Error(`This graphics card cannot create a ${req.width}×${req.height} frame (it gave ${lim.bufferWidth}×${lim.bufferHeight}, limit ${lim.maxRenderbuffer}). ${gpuHint}`);
     const frameBytes = req.width * req.height * 4;

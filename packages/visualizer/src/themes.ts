@@ -30,6 +30,14 @@ export interface SceneLook {
   shadowOpacity: number;
   /** opacity of the sustain/glow trail behind notes */
   tailOpacity: number;
+  /** optional back light that outlines the hands, keys and notes (cinematic themes); used from Balanced quality up */
+  rimColor?: string; rimIntensity?: number;
+  /** environment reflection strength of the theme (multiplied by the user's Reflections setting) */
+  reflection?: number;
+  /** note glow of the theme (multiplied by the user's Note glow setting) */
+  noteGlow?: number;
+  /** the piano case the theme suggests when the case style is 'Theme' */
+  caseStyle?: 'ebony' | 'satin' | 'walnut' | 'white';
 }
 export const DEFAULT_LOOK: SceneLook = { ambientColor: '#ffffff', ambientIntensity: 1.15, keyColor: '#ffffff', keyIntensity: 1.0, fillColor: '#ffffff', fillIntensity: 0, fogColor: '#000000', fogNear: 0, fogFar: 0, specular: '#000000', shininess: 30, shadowOpacity: 0.28, tailOpacity: 0.42 };
 
@@ -53,6 +61,17 @@ export const THEMES: VizTheme[] = [
   { id: 'ivory', name: 'Ivory Classical', bgTop: '#d8d2c4', bgBottom: '#a39d8c', whiteKey: '#fbf8f0', blackKey: '#2a2723', keyPressed: '#b8860b', noteSoft: '#3c4f78', noteLoud: '#6f86b8', sustain: '#7a6fa0', lane: '#c4bdac', floor: '#b3ad9c',
     look: { ambientColor: '#fff8ea', ambientIntensity: 1.3, keyColor: '#ffffff', keyIntensity: 0.9, fillColor: '#e8dcc0', fillIntensity: 0.2, fogColor: '#a39d8c', fogNear: 30, fogFar: 120, specular: '#ffffff', shininess: 28, shadowOpacity: 0.2, tailOpacity: 0.38 } },
   ...EXTRA_THEMES_3D,
+  // ---- performance-studio themes for the realistic piano and hands (2026-12-05) ----
+  { id: 'velvet-gold', name: 'Velvet Gold', bgTop: '#1d1719', bgBottom: '#0a0809', whiteKey: '#f2ead9', blackKey: '#0d0b0c', keyPressed: '#f2c25a', noteSoft: '#c98f2c', noteLoud: '#ffd98a', sustain: '#c25aa8', lane: '#231c1f', floor: '#100c0e',
+    look: { ambientColor: '#ffe2c8', ambientIntensity: 0.75, keyColor: '#ffe7c4', keyIntensity: 1.5, fillColor: '#ff4fb4', fillIntensity: 0.45, fogColor: '#0b0809', fogNear: 36, fogFar: 140, specular: '#7a6040', shininess: 90, shadowOpacity: 0.45, tailOpacity: 0.5, rimColor: '#ff6fc8', rimIntensity: 0.9, reflection: 1.0, noteGlow: 1.2, caseStyle: 'ebony' } },
+  { id: 'arctic-purple', name: 'Arctic Purple', bgTop: '#0b0a14', bgBottom: '#020205', whiteKey: '#e6ecf5', blackKey: '#090a12', keyPressed: '#5ff0ff', noteSoft: '#25b8d8', noteLoud: '#9ff6ff', sustain: '#b35cff', lane: '#141226', floor: '#06050c',
+    look: { ambientColor: '#bcc8ff', ambientIntensity: 0.7, keyColor: '#dfe8ff', keyIntensity: 1.25, fillColor: '#b64dff', fillIntensity: 0.55, fogColor: '#05040b', fogNear: 30, fogFar: 125, specular: '#b0c8ff', shininess: 130, shadowOpacity: 0.4, tailOpacity: 0.6, rimColor: '#ff4fe0', rimIntensity: 1.0, reflection: 1.2, noteGlow: 1.4, caseStyle: 'ebony' } },
+  { id: 'midnight-studio', name: 'Midnight Studio', bgTop: '#101012', bgBottom: '#040405', whiteKey: '#f3ecdc', blackKey: '#0e0e10', keyPressed: '#e8d3a2', noteSoft: '#bfb6a2', noteLoud: '#fff6e0', sustain: '#a89466', lane: '#18181b', floor: '#09090a',
+    look: { ambientColor: '#fff4e4', ambientIntensity: 0.85, keyColor: '#ffffff', keyIntensity: 1.35, fillColor: '#ffe9c8', fillIntensity: 0.15, fogColor: '#060607', fogNear: 36, fogFar: 140, specular: '#3a3a3a', shininess: 40, shadowOpacity: 0.5, tailOpacity: 0.42, rimColor: '#fff0d8', rimIntensity: 0.35, reflection: 0.45, noteGlow: 0.6, caseStyle: 'satin' } },
+  { id: 'aurora-studio', name: 'Aurora', bgTop: '#0a1430', bgBottom: '#030816', whiteKey: '#e7eef6', blackKey: '#0a0f1e', keyPressed: '#45e6c6', noteSoft: '#2bb7b0', noteLoud: '#a98bff', sustain: '#7a5cff', lane: '#121c38', floor: '#060c1c',
+    look: { ambientColor: '#c6dcff', ambientIntensity: 0.8, keyColor: '#e4f2ff', keyIntensity: 1.2, fillColor: '#8a5cff', fillIntensity: 0.45, fogColor: '#040a1a', fogNear: 32, fogFar: 130, specular: '#9fd8ff', shininess: 100, shadowOpacity: 0.36, tailOpacity: 0.58, rimColor: '#3fe0c8', rimIntensity: 0.8, reflection: 0.9, noteGlow: 1.1, caseStyle: 'ebony' } },
+  { id: 'warm-classical', name: 'Warm Classical', bgTop: '#2a1c13', bgBottom: '#0d0805', whiteKey: '#f6eedb', blackKey: '#140d09', keyPressed: '#e0b26a', noteSoft: '#c08a45', noteLoud: '#f3d39a', sustain: '#9a7550', lane: '#2c1f16', floor: '#150e09',
+    look: { ambientColor: '#ffdcb0', ambientIntensity: 0.95, keyColor: '#ffe6c0', keyIntensity: 1.35, fillColor: '#ff9e5e', fillIntensity: 0.25, fogColor: '#120a06', fogNear: 34, fogFar: 135, specular: '#6a5034', shininess: 60, shadowOpacity: 0.45, tailOpacity: 0.46, rimColor: '#ffc98a', rimIntensity: 0.5, reflection: 0.7, noteGlow: 0.7, caseStyle: 'walnut' } },
 ];
 
 export function customTheme(base: VizTheme, accent: string): VizTheme {
